@@ -70,7 +70,13 @@
 #'   \code{"equal"} (the default; equal weights), \code{"proportional"} (weights proportional to the frequencies of
 #'   those cells in the data, the same for every mean, as SAS \code{LSMEANS / OM}), \code{"outer"} (products of each
 #'   factor's own frequencies), \code{"cells"} (each mean weights the cells by their own frequencies) or
-#'   \code{"flat"} (equal weights over the non-empty cells). The definitions are those of \pkg{emmeans}.
+#'   \code{"flat"} (equal weights over the non-empty cells). The definitions are those of \pkg{emmeans}. The
+#'   frequencies count rows, except when a row stands for several cases or trials: binomial and quasibinomial
+#'   responses of any model class (trials) and class responses (\code{multinom}, \code{polr}, \code{clm},
+#'   \code{clmm}, \code{vglm} with case weights). There they are the sums of the cases, so aggregated data and one
+#'   row per case weight the factor combinations alike (as emmeans); \code{settings$weights_by} says which.
+#'   Covariates are still set from the rows (their mean, or the profiles of \code{cov_reduce = "average"}), and
+#'   the \code{n} column of the means counts rows.
 #' @param refgrid Return the grid of all combinations (element \code{refgrid})? The default \code{FALSE} builds
 #'   it only when it is needed (\code{semireg} models, means over empty cells). Otherwise each group of variables
 #'   that share a model term is averaged on its own grid, which gives the same \code{K} and is much smaller
@@ -130,7 +136,8 @@ Kmatrix <- function(model, modelterm, covariate=NULL, at=NULL, data=NULL, cov_re
   pm_defunct("Kmatrix", match.call(), strict = TRUE, formals_of = formals(sys.function()))
 
   weights <- match.arg(weights)
-  if (inherits(model, "aovlist")) model <- pm_aov_carrier(model)
+  model <- pm_means_model(model)
+  if (pm_cat_is(model)) pm_cat_stop(model)        # a vector of means per row (R/categorical.R)
 
   ## 1. The model and the data of its fixed-effect variables
   info <- pm_model_info(model, data, exclude)
@@ -180,7 +187,8 @@ Kmatrix <- function(model, modelterm, covariate=NULL, at=NULL, data=NULL, cov_re
   declared <- vapply(nested_data, function(p) any(vapply(pm_term_sets(Terms), function(s) all(c(p$a, p$b) %in% s),
                                                          logical(1))), logical(1))
   nested <- nested_data[declared]
-  cw <- pm_cell_weights(weights, X, factor_names, setdiff(factor_names, facs))
+  fw <- pm_freq_weights(model, nrow(X), weights)
+  cw <- pm_cell_weights(weights, X, factor_names, setdiff(factor_names, facs), fw)
   Terms_rule <- Terms
 
   ## 4. The basis of the fixed effects for rows of predictor values,
@@ -202,14 +210,7 @@ Kmatrix <- function(model, modelterm, covariate=NULL, at=NULL, data=NULL, cov_re
   # aliased or dropped coefficients), for the estimability check
   null_space <- NULL
   if (info$builder != "gam" && info$rank_deficient(colnames(basis(model_data[1, , drop = FALSE])))) {
-    Xfit <- basis(model_data)
-    ev <- eigen(crossprod(Xfit), symmetric = TRUE)
-    tol <- max(dim(Xfit)) * max(ev$values) * .Machine$double.eps * 100
-    N <- ev$vectors[, ev$values <= tol, drop = FALSE]
-    if (ncol(N)) {
-      null_space <- N
-      rownames(null_space) <- colnames(Xfit)
-    }
+    null_space <- pm_null_space(basis(model_data))
   }
   # Covariates that are a function of a factor (a site-level value such as
   # the site mean): in a rank-deficient fit they are aliased with that factor,
@@ -269,9 +270,9 @@ Kmatrix <- function(model, modelterm, covariate=NULL, at=NULL, data=NULL, cov_re
     estimable <- rep(TRUE, nrow(K))
     null_proj <- NULL
     if (!is.null(null_space)) {
-      Kfull <- K[, rownames(null_space), drop = FALSE]
-      null_proj <- Kfull %*% null_space
-      estimable <- apply(abs(null_proj), 1, max) <= 1e-6 * pmax(1, apply(abs(Kfull), 1, max))
+      null_proj <- K[, rownames(null_space), drop = FALSE] %*% null_space
+      attr(null_proj, "scale") <- attr(null_space, "scale")
+      estimable <- pm_estimable_rows(null_proj, K)
     }
     estimable[is.na(estimable) | empty] <- FALSE
     list(empty_rule = empty_rule, rg = rg, Kc = Kc, K = K, is_cov = is_cov, target = target, empty = empty,
@@ -349,7 +350,8 @@ Kmatrix <- function(model, modelterm, covariate=NULL, at=NULL, data=NULL, cov_re
 
   if (!is.null(rg)) rg$basis <- basis    # the basis of the grid rows (for means averaged on the response scale)
   return(list(K=K, fctnames=fctnames, response=info$yname, preddf=X, refgrid=rg, data=model_data,
-              empty_cells=empty_cells, level_covariates=lc))
+              empty_cells=empty_cells, level_covariates=lc,
+              weights_by=if (weights == "equal") NA_character_ else if (is.null(fw)) "rows" else "frequency weights"))
 }
 
 ## ---- The steps of Kmatrix() ----
@@ -579,14 +581,16 @@ pm_note_nesting <- function(undeclared, facs, weights) {
 ## Weights of the cells for the 'weights' schemes other than "equal":
 ## list(fun = function(grid) -> weight of each row's cell (NULL: equal), sets:
 ## the factors that are weighted jointly, so their combinations are needed).
-pm_cell_weights <- function(weights, preddf, factor_names, nuisance) {
+pm_cell_weights <- function(weights, preddf, factor_names, nuisance, freq = NULL) {
   if (weights == "equal" || !length(factor_names)) return(list(fun = NULL, sets = list()))
   cell_key <- function(df, vs) {
     do.call(paste, c(lapply(vs, function(v) as.character(df[[v]])), sep = "\r"))
   }
-  # number of observations in each grid row's combination of the factors 'vs'
+  # number of observations in each grid row's combination of the factors 'vs':
+  # rows, or the sum of the frequency weights (pm_freq_weights())
   count_of <- function(vs) {
-    tab <- table(cell_key(preddf, vs))
+    key <- cell_key(preddf, vs)
+    tab <- if (is.null(freq)) table(key) else rowsum(freq, key)[, 1]
     function(grid) {
       n <- as.vector(tab[cell_key(grid, vs)])
       n[is.na(n)] <- 0
@@ -608,6 +612,71 @@ pm_cell_weights <- function(weights, preddf, factor_names, nuisance) {
                 sets = list(factor_names)))
 }
 
+## Frequency weights of the rows of the fit, for the 'weights' schemes that
+## count observations (proportional, outer, cells, flat): what each row counts
+## when its response is counts of cases or trials (pm_freq_w()), so
+## aggregated data and one row per case give the same weights for the factor
+## combinations (as emmeans). NULL (count rows) when the rows are cases: other
+## responses (prior weights of lm, lme, gls are precisions) and all weights 1.
+pm_freq_weights <- function(model, n, weights = "proportional") {
+  if (identical(weights, "equal")) return(NULL)
+  w <- tryCatch(pm_freq_w(pm_cat_fit(pm_fit(model))), error = function(e) NULL)
+  if (is.null(w)) return(NULL)
+  w <- as.numeric(w)
+  if (length(w) != n) {
+    warning("predictmeans could not match the case counts (frequency weights) of the fit to the rows of its data; ",
+            "the '", weights, "' weights count rows.", call. = FALSE)
+    return(NULL)
+  }
+  if (all(w == 1)) NULL else w
+}
+
+## The number of cases or trials each row of the fit stands for (rows used in
+## the fit, unpadded), or NULL when its rows are cases: binomial and
+## quasibinomial responses (trials: the prior weights, or the row totals of a
+## cbind() response) of any class, and class responses (multinom, polr, clm,
+## clmm, vglm: their case weights). One rule by response, not by class.
+pm_freq_w <- function(model) UseMethod("pm_freq_w")
+#' @exportS3Method NULL
+pm_freq_w.default <- function(model) NULL
+pm_binomial_family <- function(model) {
+  f <- tryCatch(stats::family(model)$family, error = function(e) "")
+  isTRUE(f %in% c("binomial", "quasibinomial"))
+}
+#' @exportS3Method NULL
+pm_freq_w.glm <- function(model) if (pm_binomial_family(model)) model$prior.weights      # (also mgcv gam)
+#' @exportS3Method NULL
+pm_freq_w.glmerMod <- function(model) if (pm_binomial_family(model)) model@resp$weights  # (unpadded by na.exclude)
+#' @exportS3Method NULL
+pm_freq_w.glmmTMB <- function(model) {
+  if (!pm_binomial_family(model)) return(NULL)
+  mf <- stats::model.frame(model)
+  y <- stats::model.response(mf)
+  w <- stats::model.weights(mf)
+  if (is.null(w)) w <- rep(1, NROW(y))
+  if (is.matrix(y)) w * rowSums(y) else w                  # cbind(successes, failures): trials
+}
+#' @exportS3Method NULL
+pm_freq_w.multinom <- function(model) model$weights
+#' @exportS3Method NULL
+pm_freq_w.vglm <- function(model) VGAM::weights(model, type = "prior")
+## (the model frame rebuilt from the call when the fit does not keep it, as polr(model = FALSE):
+## MASS's model.frame.polr() then fails)
+#' @exportS3Method NULL
+pm_freq_w.polr <- function(model) {
+  if (!is.null(model$model)) return(stats::model.weights(model$model))
+  cl <- model$call
+  cl <- cl[c(1L, match(c("formula", "data", "weights", "subset", "na.action"), names(cl), 0L))]
+  cl[[1L]] <- quote(stats::model.frame)
+  # (clm: the variables of the nominal and scale formulas too, so rows with NA there are dropped as in the fit)
+  if (inherits(model, "clm") && !inherits(model, "clmm")) cl$formula <- stats::formula(pm_clm_all_terms(model))
+  stats::model.weights(eval(cl, environment(stats::formula(model))))
+}
+#' @exportS3Method NULL
+pm_freq_w.clm <- pm_freq_w.polr
+#' @exportS3Method NULL
+pm_freq_w.clmm <- pm_freq_w.polr
+
 ## The basis of the fixed effects for rows of predictor values: list(fun,
 ## Terms). The levels of every factor of the model frame (incl. factor(x)
 ## terms and character variables) are fixed, so any rows give the same columns.
@@ -625,7 +694,34 @@ pm_grid_basis <- function(info, model_data, xlev) {
   mxlev <- lapply(mf_fit[is_lev], function(z) if (is.factor(z)) levels(z) else sort(unique(z)))
   mxlev <- mxlev[!names(mxlev) %in% names(xlev)]
   xlev_all <- c(xlev, mxlev)
-  list(fun = function(nd) pm_basis(model, nd, terms = Terms, contrasts = contrasts, xlev = xlev_all), Terms = Terms)
+  fun <- function(nd) pm_basis(model, nd, terms = Terms, contrasts = contrasts, xlev = xlev_all)
+  pm_basis_stable_check(fun, model_data[stats::complete.cases(model_data[intersect(all.vars(Terms), names(model_data))]), ,
+                                        drop = FALSE])
+  list(fun = fun, Terms = Terms)
+}
+
+## A term whose basis depends on the rows it is given (a function wrapping ns(), bs(), poly() or scale() without
+## makepredictcall(), so 'predvars' cannot keep its knots or centre) gives a different basis on every grid: a
+## silently wrong mean or curve (lm's predict() has the same flaw). Found by trying: the basis of the first half
+## of the data must equal those rows of the basis of all the data.
+pm_basis_stable_check <- function(fun, md) {
+  n <- nrow(md)
+  if (n < 4) return(invisible())
+  if (n > 4000) md <- md[unique(round(seq(1, n, length.out = 4000))), , drop = FALSE]
+  half <- seq_len(nrow(md) %/% 2)
+  full <- tryCatch(as.matrix(fun(md)), error = function(e) NULL)
+  if (is.null(full)) return(invisible())         # (other checks report errors on the data itself)
+  part <- tryCatch(as.matrix(fun(md[half, , drop = FALSE])), error = function(e) NULL)
+  if (is.null(part)) return(invisible())         # (half the rows may be too few for the basis: no verdict)
+  ok <- identical(dim(part), dim(full[half, , drop = FALSE])) &&
+    isTRUE(all.equal(unname(part), unname(full[half, , drop = FALSE]), tolerance = 1e-8, check.attributes = FALSE))
+  if (!ok) {
+    stop("A term of the model computes its basis from the rows it is given (e.g. a function wrapping ns(), bs(), ",
+         "poly() or scale(), whose knots or centre are then not kept with the fit): predictions on new values ",
+         "would use a different basis and be wrong. Write the basis function in the formula (ns(x, df = 4)), or ",
+         "give the wrapper a makepredictcall() method.", call. = FALSE)
+  }
+  invisible()
 }
 
 ## The sets of variables that share columns of the basis: the variables of
@@ -647,3 +743,36 @@ pm_ref_positions <- function(dims, X) {
     if (is.na(k)) 1L else k
   })
 }
+
+## Null space of a rank-deficient design X, for the estimability checks of
+## Kmatrix(), the empty-cell contrasts, the pairs of predictmeans() and
+## pm_slopes(). Computed on X with its columns scaled to unit length, so that
+## the check does not depend on the units of a covariate (a site mean in
+## metres or in millimetres). Returns D^-1 N (exact null vectors of X; D the
+## column lengths) with attribute "scale" = D, or NULL for a full-rank X.
+pm_null_space <- function(X) {
+  X <- as.matrix(X)
+  d <- sqrt(colSums(X^2))
+  d[!is.finite(d) | d == 0] <- 1
+  ev <- eigen(crossprod(sweep(X, 2, d, "/")), symmetric = TRUE)
+  tol <- max(dim(X)) * max(ev$values) * .Machine$double.eps * 100
+  N <- ev$vectors[, ev$values <= tol, drop = FALSE]
+  if (!ncol(N)) return(NULL)
+  N <- N / d
+  rownames(N) <- colnames(X)
+  structure(N, scale = stats::setNames(d, colnames(X)))
+}
+
+## Rows of L (linear functions of the coefficients) that are estimable: their
+## projection 'np' = L N on the null space (pm_null_space(), with its
+## "scale") is zero relative to L in the scaled columns (L D^-1).
+pm_estimable_rows <- function(np, L) {
+  d <- attr(np, "scale")
+  L <- as.matrix(L)
+  # columns of L that are not in the design (none, or coefficients already
+  # dropped) count as 0
+  cn <- if (is.null(d)) NULL else intersect(names(d), colnames(L))
+  Ls <- if (is.null(d)) L else sweep(L[, cn, drop = FALSE], 2, d[cn], "/")
+  apply(abs(as.matrix(np)), 1, max) <= 1e-6 * apply(abs(Ls), 1, max)
+}
+

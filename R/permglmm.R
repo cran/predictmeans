@@ -42,7 +42,7 @@ pm_permglmm <- function(m0, m1, nperm, ncore, seed, perms, method, plot, labels)
   n <- length(W0$z)
   if (!is.null(perms)) nperm <- ncol(as.matrix(perms))
   idx <- pm_perm_source(n, seed, perms)(nperm)
-  quiet <- function(expr) suppressWarnings(suppressMessages(expr))
+  quiet <- pm_quiet
   lrt <- function(a1, a0) as.numeric(2 * (stats::logLik(a1) - stats::logLik(a0)))
 
   if (method == "working") {
@@ -120,9 +120,10 @@ pm_permglmm <- function(m0, m1, nperm, ncore, seed, perms, method, plot, labels)
   if (failures > 0) attr(aod, "failures") <- failures
   if (plot) {
     grDevices::dev.new()
-    graphics::plot(stats::density(c(obs, s), kernel = "epanechnikov"), col = "blue", lwd = 2, xlab = "",
+    bp <- pm_base_par()
+    graphics::plot(stats::density(c(obs, s), kernel = "epanechnikov"), col = bp$col, lwd = bp$lwd, xlab = "",
                    main = "LR Test's density kernels")
-    graphics::abline(v = obs, col = "red")
+    graphics::abline(v = obs, col = bp$ref, lwd = bp$ref_lwd, lty = bp$ref_lty)
   }
   aod
 }

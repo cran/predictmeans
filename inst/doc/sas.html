@@ -451,6 +451,59 @@ expected information rejected 8.5% of true hypotheses.</p>
 9, 9; between-within 9, 9, 9; Satterthwaite 8.35, 8.35, 8.10 (as here);
 Kenward–Roger 8.35, 8.35, 8.10.</p>
 </div>
+<div id="harveys-ls-means-example" class="section level2">
+<h2>Harvey’s LS-means example</h2>
+<p>Harvey’s steer data (<code>data(harvey_lsmeans)</code>, from the
+agridat package) are the classic example of least-squares means: average
+daily gain of 65 steers from 9 sires in 3 lines, with age of dam (3
+classes) and weaning age as a covariate. Nothing is balanced: sires have
+3 to 13 steers, and lines and age-of-dam classes are crossed unevenly.
+The SAS program is</p>
+<pre><code>proc mixed method=reml;
+  class line sire damage;
+  model adg = line damage weanage / ddfm=kr;
+  random sire(line);
+  lsmeans line damage / cl diff;</code></pre>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">data</span>(harvey_lsmeans)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>fh <span class="ot">&lt;-</span> <span class="fu">lmer</span>(adg <span class="sc">~</span> line <span class="sc">+</span> damage <span class="sc">+</span> weanage <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> line<span class="sc">:</span>sire), <span class="at">data =</span> harvey_lsmeans)</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="fu">anova</span>(fh)</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="co">#&gt; Analysis of Deviance Table (Type III Wald F tests with Kenward-Roger df)</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co">#&gt; Response: adg</span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; i Unbalanced data: Type III tests compare equally weighted cell means</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt;   (contrasts as sum-to-zero), meaningful with an interaction present. With</span></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt;   no interaction, Type II tests of main effects are more powerful.</span></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co">#&gt;                   F Df Df.res    Pr(&gt;F)    </span></span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="co">#&gt; (Intercept) 43.0524  1 58.914 1.497e-08 ***</span></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt; line         0.2237  2  6.903   0.80515    </span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt; damage       1.0241  2 55.826   0.36575    </span></span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="co">#&gt; weanage      2.9993  1 58.999   0.08853 .  </span></span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt; ---</span></span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co">#&gt; Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</span></span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a>ph <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fh, <span class="st">&quot;line&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a>ph<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;line&quot;</span>, <span class="st">&quot;weanage&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;df&quot;</span>)]</span>
+<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a><span class="co">#&gt;   line  weanage estimate  std.error       df</span></span>
+<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a><span class="co">#&gt; 1   L1 176.6462 2.435966 0.08922062 6.663217</span></span>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co">#&gt; 2   L2 176.6462 2.497607 0.11207502 7.366029</span></span>
+<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a><span class="co">#&gt; 3   L3 176.6462 2.402903 0.07891465 7.128694</span></span>
+<span id="cb3-26"><a href="#cb3-26" tabindex="-1"></a>ph<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;df&quot;</span>, <span class="st">&quot;p.value&quot;</span>)]</span>
+<span id="cb3-27"><a href="#cb3-27" tabindex="-1"></a><span class="co">#&gt;   level1 level2    estimate std.error       df   p.value</span></span>
+<span id="cb3-28"><a href="#cb3-28" tabindex="-1"></a><span class="co">#&gt; 1     L1     L2 -0.06164155 0.1419981 6.895377 0.6774736</span></span>
+<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a><span class="co">#&gt; 2     L1     L3  0.03306276 0.1162595 6.229064 0.7853319</span></span>
+<span id="cb3-30"><a href="#cb3-30" tabindex="-1"></a><span class="co">#&gt; 3     L2     L3  0.09470431 0.1415601 8.085918 0.5221313</span></span></code></pre></div>
+<p>The covariate is held at its mean (176.6 days), as in SAS’s
+<code>LSMEANS</code>. Line means are compared with the sires as the
+error: about 7 df from 9 sires in 3 lines, not the 59 residual df. The F
+tests, LS-means, differences and their Kenward–Roger df are those of SAS
+(<code>dev/sas/pm-reference-agridat.sas</code>; SAS gives line means
+2.4360, 2.4976, 2.4029 with 6.67, 7.37, 7.13 df), checked in
+<code>tests/testthat/test-sas-agridat.R</code> together with
+<code>yates_missing</code> (missing plots) and <code>john_alpha</code>
+(an alpha lattice).</p>
+</div>
 <div id="what-was-checked" class="section level2">
 <h2>What was checked</h2>
 <p>The SAS program <code>dev/sas/pm-reference.sas</code> (in the package

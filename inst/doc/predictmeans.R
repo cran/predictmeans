@@ -41,13 +41,6 @@ rbind(Satterthwaite = pm_s$means$df[1], containment = pm_c$means$df[1])
 predictmeans(fm, "nitro", weights = "proportional")$means
 
 ## -----------------------------------------------------------------------------
-cm <- specify_contrast(Kmatrix(fm, "nitro:Variety"),
-  N_effect_Victory = `0.6:Victory` - `0:Victory`,
-  N_effect_Victory_vs_others = (`0.6:Victory` - `0:Victory`) -
-    ((`0.6:Golden Rain` - `0:Golden Rain`) + (`0.6:Marvellous` - `0:Marvellous`)) / 2)
-contrastmeans(fm, "nitro:Variety", ctrmatrix = cm)
-
-## -----------------------------------------------------------------------------
 data(Drug)
 fm_glm <- glm(cbind(R, N - R) ~ Drug + log10Dose, family = binomial, data = Drug)
 predictmeans(fm_glm, "Drug", pairwise = TRUE)$means

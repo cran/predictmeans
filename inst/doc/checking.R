@@ -13,6 +13,18 @@ pm_check(fm)
 residplot(fm)
 
 ## -----------------------------------------------------------------------------
+data(john_alpha)
+fa <- lmer(yield ~ rep + gen + (1 | rep:block), data = john_alpha)
+pm_check(fa)
+
+## ----fig.alt = "Four diagnostic plots of the alpha-lattice model"-------------
+residplot(fa)
+
+## -----------------------------------------------------------------------------
+pa <- predictmeans(fa, "gen", pairwise = TRUE)
+summary(pa$pairs$std.error)
+
+## -----------------------------------------------------------------------------
 gm <- glm(breaks ~ wool * tension, family = poisson, data = warpbreaks)
 pm_check(gm)
 

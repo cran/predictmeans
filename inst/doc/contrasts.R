@@ -34,6 +34,13 @@ trends <- contrast_family(K2, "poly", by = "Variety", max_degree = 2)
 contrastmeans(fm, "N:Variety", ctrmatrix = trends)
 
 ## -----------------------------------------------------------------------------
+cm <- specify_contrast(K2,
+  N_effect_Victory = `0.6:Victory` - `0:Victory`,
+  N_effect_Victory_vs_others = (`0.6:Victory` - `0:Victory`) -
+    ((`0.6:Golden Rain` - `0:Golden Rain`) + (`0.6:Marvellous` - `0:Marvellous`)) / 2)
+contrastmeans(fm, "N:Variety", ctrmatrix = cm)
+
+## -----------------------------------------------------------------------------
 pm_joint(fm, "N:Variety", by = "Variety")
 pm_joint(fm, "N:Variety", by = "N")
 

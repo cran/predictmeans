@@ -94,6 +94,8 @@ permlmer <- function(model0, model1, nperm = 999, ncore=1, plot=FALSE, seed, per
                      method=c("auto", "working", "quantile"), ...){
   # arguments removed in 2.0 stop with their 2.0 spelling (R/defunct.R)
   pm_defunct("permlmer", match.call(), strict = TRUE, formals_of = formals(sys.function()))
+  pm_bayes_refuse(model0, "permlmer()")                  # (Bayesian fits: R/bayes.R)
+  pm_bayes_refuse(model1, "permlmer()")
   lmer0 <- model0
   lmer1 <- model1
 
@@ -219,9 +221,11 @@ permlmer <- function(model0, model1, nperm = 999, ncore=1, plot=FALSE, seed, per
   }
 
   if (plot) {
-    dev.new()
-    plot (density(c(lrtest1, lrtest), kernel = "epanechnikov"), col="blue", lwd=2, xlab = "", main = "LR Test's density kernels")
-    abline(v=lrtest1, col="red")
+    grDevices::dev.new()
+    bp <- pm_base_par()
+    graphics::plot(stats::density(c(lrtest1, lrtest), kernel = "epanechnikov"), col = bp$col, lwd = bp$lwd, xlab = "",
+                   main = "LR Test's density kernels")
+    graphics::abline(v = lrtest1, col = bp$ref, lwd = bp$ref_lwd, lty = bp$ref_lty)
   }
   return(aod)
 }

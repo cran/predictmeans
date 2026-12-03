@@ -5,7 +5,10 @@
 #' \code{aov} (also with \code{Error()} strata), \code{glm}, \code{gls}, \code{lme}, \code{lmer}, \code{glmer},
 #' \code{glmmTMB}, \code{mgcv::gam}, \code{\link{semireg}} fits, and other classes with \code{fitted()} and
 #' \code{residuals()} methods. With \code{interactive = TRUE} they are shown with \pkg{plotly}: hovering a point gives
-#' its row of the data.
+#' its row of the data. Survival fits (\code{survival::coxph}, \code{survreg}) get their own two plots: deviance residuals against the
+#' linear predictor, and for a Cox model the proportional-hazards check of \code{survival::cox.zph()} (scaled
+#' Schoenfeld residuals against time, a panel per coefficient), for \code{survreg} the Cox-Snell plot (the
+#' cumulative hazard of the residuals follows the 45-degree line when the distribution fits).
 #' @usage
 #' residplot(model, group = "none", re_level = 1, slope = FALSE, id = 3,
 #'     interactive = FALSE, plot = TRUE, dense = c("auto", "points", "bins"), ...)
@@ -88,11 +91,16 @@ NULL
 #' @export
 residplot <- function(model, group = "none", re_level = 1, slope = FALSE, id = 3, interactive = FALSE, plot = TRUE,
                       dense = c("auto", "points", "bins"), ...) {
+  if (inherits(model, pm_bayes_classes)) {
+    pm_bayes_cat_refuse(model, "residplot()")
+    return(pm_bayes_trace(pm_bayes_wrap(model), plot))   # (R/bayes.R)
+  }
   # arguments removed in 2.0 stop with their 2.0 spelling (R/defunct.R)
   pm_defunct("residplot", match.call(), strict = TRUE, formals_of = formals(sys.function()))
-  if (inherits(model, "semireg")) model <- model$semer
+  model <- pm_fit(model)
+  if (pm_is_surv(model)) return(pm_residplot_survival(model, plot = plot, id = id))   # (R/diag-survival.R)
   dense <- match.arg(dense)
-  nlab <- if (isTRUE(id)) 3L else if (isFALSE(id) || is.null(id)) 0L else as.integer(id)
+  nlab <- pm_id_count(id)
   d <- pm_resid_data(model)
   d$group <- pm_resid_group(model, group, d)
   re <- pm_resid_ranef(model, re_level, slope)
@@ -116,6 +124,10 @@ print.pm_residplot <- function(x, ...) {
   invisible(x)
 }
 
+## plot() of residplot()'s value: the same page as print().
+#' @exportS3Method plot pm_residplot
+plot.pm_residplot <- function(x, ...) print.pm_residplot(x, ...)
+
 ## Draw ggplots two by two on one page.
 pm_print_grid <- function(plots) {
   grid::grid.newpage()
@@ -131,9 +143,30 @@ pm_print_grid <- function(plots) {
 ## The points of the plots: row label, fitted values (x axis of plot 1),
 ## residuals (standardized, normalized or randomized quantile), fitted and
 ## observed values on the response scale, with attributes saying which.
-pm_resid_data <- function(model) {
-  qfam <- pm_qresid_family(model)
-  if (inherits(model, "aovlist")) {
+pm_resid_data <- function(model) UseMethod("pm_resid_data")
+
+## Models of a class response (ordinal, categorical): not yet.
+pm_resid_refuse_class <- function(model) {
+  stop("residplot() and pm_check() do not yet handle models of a class response (", class(model)[1],
+       "): their residuals need their own definition (surrogate or randomized quantile residuals).", call. = FALSE)
+}
+#' @exportS3Method NULL
+pm_resid_data.polr <- function(model) pm_resid_refuse_class(model)
+#' @exportS3Method NULL
+pm_resid_data.clm <- pm_resid_data.polr
+#' @exportS3Method NULL
+pm_resid_data.clmm <- pm_resid_data.polr
+#' @exportS3Method NULL
+pm_resid_data.multinom <- pm_resid_data.polr
+#' @exportS3Method NULL
+pm_resid_data.vglm <- function(model) {
+  pm_ord_vglm_info(model)                # (a vglm of another family: its own message)
+  pm_resid_refuse_class(model)
+}
+
+## aov with Error(): the residuals of the lowest stratum, standardized
+#' @exportS3Method NULL
+pm_resid_data.aovlist <- function(model) {
     pr <- stats::proj(model)
     low <- pr[[length(pr)]]
     res <- low[, "Residuals"]
@@ -145,8 +178,16 @@ pm_resid_data <- function(model) {
                                 observed = y),
                      xlab = "Fitted values", olab = pm_resid_ylab(model), rlab = paste0("Standardized residuals (", names(pr)[length(pr)],
                                                            " stratum)")))
-  }
+}
+
+#' @exportS3Method NULL
+pm_resid_data.default <- function(model) {
+  qfam <- pm_qresid_family(model)
   fitted_r <- as.vector(stats::fitted(model))
+  if (!length(fitted_r) || is.null(stats::residuals(model))) {
+    stop("residplot() and pm_check() need fitted() and residuals() for a ", class(model)[1], " model (methods of ",
+         "those generics; see ?pm_coef).", call. = FALSE)
+  }
   observed <- pm_resid_observed(model, length(fitted_r))
   if (!is.null(qfam)) {
     r <- pm_qresid(model, qfam, fitted_r)
@@ -155,32 +196,33 @@ pm_resid_data <- function(model) {
                                 observed = as.vector(observed)),
                      xlab = "Linear predictor", rlab = "Randomized quantile residuals", olab = attr(observed, "label")))
   }
-  r <- if (inherits(model, "gam")) {                   # mgcv: before glm, which gam objects also are
-    stats::residuals(model, type = "deviance") / sqrt(model$scale)
-  } else if (inherits(model, "glm")) {
-    stats::rstandard(model, type = "deviance")
-  } else if (inherits(model, "lm")) {
-    stats::rstandard(model)
-  } else if (inherits(model, c("lme", "gls"))) {
-    stats::residuals(model, type = "normalized")
-  } else if (inherits(model, "merMod")) {
-    if (lme4::isLMM(model)) stats::residuals(model, scaled = TRUE) else stats::residuals(model, type = "pearson")
-  } else if (inherits(model, "glmmTMB")) {
-    stats::residuals(model, type = "pearson")
-  } else {
-    rr <- stats::residuals(model)
-    rr / stats::sd(rr, na.rm = TRUE)
-  }
-  glmlike <- inherits(model, c("glm", "glmerMod")) || (inherits(model, "glmmTMB") &&
-                                                         !identical(stats::family(model)$family, "gaussian"))
-  rlab <- if (inherits(model, "glm")) "Standardized deviance residuals" else
-    if (inherits(model, c("lme", "gls"))) "Normalized residuals" else
-      if (glmlike) "Pearson residuals" else "Standardized residuals"
+  r <- pm_std_resid(model)                           # R/diag-adapter.R
+  kind <- pm_resid_kind(model)
+  glmlike <- kind$glmlike
+  rlab <- kind$rlab
   x <- if (glmlike) as.vector(pm_link_predict(model)) else fitted_r
   structure(data.frame(label = pm_resid_labels(r, attr(observed, "rows")), x = x, resid = as.vector(r), fitted = fitted_r,
                        observed = as.vector(observed)),
             xlab = if (glmlike) "Linear predictor" else "Fitted values", rlab = rlab, olab = attr(observed, "label"))
 }
+
+## Which residuals pm_std_resid() gives for a class, and whether the x axis is
+## the linear predictor (generalized models): list(glmlike, rlab).
+pm_resid_kind <- function(model) UseMethod("pm_resid_kind")
+#' @exportS3Method NULL
+pm_resid_kind.default <- function(model) list(glmlike = FALSE, rlab = "Standardized residuals")
+#' @exportS3Method NULL
+pm_resid_kind.glm <- function(model) list(glmlike = TRUE, rlab = "Standardized deviance residuals")
+#' @exportS3Method NULL
+pm_resid_kind.glmerMod <- function(model) list(glmlike = TRUE, rlab = "Pearson residuals")
+#' @exportS3Method NULL
+pm_resid_kind.glmmTMB <- function(model) {
+  if (identical(stats::family(model)$family, "gaussian")) NextMethod() else list(glmlike = TRUE, rlab = "Pearson residuals")
+}
+#' @exportS3Method NULL
+pm_resid_kind.lme <- function(model) list(glmlike = FALSE, rlab = "Normalized residuals")
+#' @exportS3Method NULL
+pm_resid_kind.gls <- pm_resid_kind.lme
 
 ## Point labels: the row names of the data the model was fitted to (pm_data(),
 ## rows with missing values dropped, so the labels are the original row
@@ -309,14 +351,7 @@ pm_resid_group <- function(model, group, d) {
 
 ## The random effects of term number 're_level' (column 2 with slope = TRUE), or NULL.
 pm_resid_ranef <- function(model, level, slope) {
-  re <- tryCatch({
-    if (inherits(model, "lme")) {
-      r <- nlme::ranef(model)
-      if (is.data.frame(r)) r <- list(r)
-      r
-    } else if (inherits(model, "merMod")) lme4::ranef(model)
-    else if (inherits(model, "glmmTMB")) lme4::ranef(model)[["cond"]]
-  }, error = function(e) NULL)
+  re <- tryCatch(pm_ranef_list(model), error = function(e) NULL)
   if (is.null(re) || !length(re)) return(NULL)
   if (level > length(re)) stop("'re_level' is larger than the number of random-effect terms (", length(re), ").",
                                call. = FALSE)
@@ -328,12 +363,13 @@ pm_resid_ranef <- function(model, level, slope) {
 
 ## The four plots.
 pm_resid_plots <- function(model, d, re, nlab, tooltip = FALSE, dense = "auto") {
-  th <- ggplot2::theme_bw(base_size = 10)
+  sty <- pm_style_defaults
+  th <- pm_theme(base_size = 10)
   n_all <- sum(is.finite(d$resid) & is.finite(d$x))
   # many points: smaller and more transparent, or shaded bins
   bins <- dense == "bins" && !tooltip
   rp_title <- function(x) pm_wrap_title(x, 10, panels = 2)      # (the panels are drawn two side by side)
-  col <- "steelblue"
+  col <- sty$line
   grp <- !is.null(d$group)
   top <- function(v, k) if (k > 0) utils::head(order(abs(v), decreasing = TRUE), k) else integer(0)
   # points; with tooltip = TRUE the row label is the plotly hover text
@@ -341,7 +377,7 @@ pm_resid_plots <- function(model, d, re, nlab, tooltip = FALSE, dense = "auto") 
   pts <- function(data, x, y, colour = grp) {
     # transparency and size for the number of points in this panel
     n <- nrow(data)
-    p_alpha <- if (n <= 200) 0.9 else max(0.15, min(0.9, 20 / sqrt(n)))
+    p_alpha <- if (n <= 200) 0.8 else pm_point_alpha(n, sty)
     p_size <- if (n <= 500) 1.8 else if (n <= 5000) 1.4 else 1.1
     p_shape <- if (n <= 200) 16 else 1             # many points: open circles, overlaps show as darker rings
     m <- if (colour && tooltip) ggplot2::aes(x = .data[[x]], y = .data[[y]], colour = .data$group, text = .data$label)
@@ -355,9 +391,9 @@ pm_resid_plots <- function(model, d, re, nlab, tooltip = FALSE, dense = "auto") 
   scatter <- function(data, x, y, out = integer(0)) {
     if (!bins) return(pts(data, x, y))
     list(ggplot2::geom_bin_2d(ggplot2::aes(x = .data[[x]], y = .data[[y]]), data = data, bins = 70),
-         ggplot2::scale_fill_gradient(low = "#dbe7f3", high = "#08306b", trans = "log10", guide = "none"),
+         ggplot2::scale_fill_gradient(low = sty$seq_low, high = sty$seq_high, trans = "log10", guide = "none"),
          if (length(out)) ggplot2::geom_point(ggplot2::aes(x = .data[[x]], y = .data[[y]]), data = data[out, , drop = FALSE],
-                                              colour = "#08306b", size = 0.9))
+                                              colour = sty$seq_high, size = 0.9))
   }
   lab <- function(data, x, y, rows) {
     if (!length(rows)) return(NULL)
@@ -376,17 +412,17 @@ pm_resid_plots <- function(model, d, re, nlab, tooltip = FALSE, dense = "auto") 
     if (length(unique(dd$x)) >= 7) {
       big <- nrow(dd) > 2000
       ggplot2::geom_smooth(ggplot2::aes(x = .data$x, y = .data[[y]]), data = dd, method = if (big) "gam" else "loess",
-                           formula = if (big) y ~ s(x, bs = "cs") else y ~ x, se = FALSE, colour = "firebrick",
+                           formula = if (big) y ~ s(x, bs = "cs") else y ~ x, se = FALSE, colour = sty$trend,
                            linewidth = 0.7)
     } else {
       ggplot2::stat_summary(ggplot2::aes(x = .data$x, y = .data[[y]]), data = dd, fun = mean, geom = "line",
-                            colour = "firebrick", linewidth = 0.6)
+                            colour = sty$trend, linewidth = 0.6)
     }
   }
 
   # 1. residuals vs fitted
   out1 <- union(top(dd$resid, nlab), which(abs(dd$resid) > 3))
-  p1 <- ggplot2::ggplot() + ggplot2::geom_hline(yintercept = 0, linetype = 2, colour = "grey40") +
+  p1 <- ggplot2::ggplot() + ggplot2::geom_hline(yintercept = 0, linetype = 2, colour = sty$guide) +
     scatter(dd, "x", "resid", out1) +
     trend(dd, "resid") +
     lab(dd, "x", "resid", top(dd$resid, nlab)) +
@@ -409,7 +445,7 @@ pm_resid_plots <- function(model, d, re, nlab, tooltip = FALSE, dense = "auto") 
     qq <- qq[keep, , drop = FALSE]
   }
   slope <- diff(qline) / diff(qn)
-  p2 <- ggplot2::ggplot() + ggplot2::geom_abline(intercept = qline[1] - slope * qn[1], slope = slope, colour = "grey40") +
+  p2 <- ggplot2::ggplot() + ggplot2::geom_abline(intercept = qline[1] - slope * qn[1], slope = slope, colour = sty$guide) +
     pts(qq, "theoretical", "resid") + lab(qq, "theoretical", "resid", qlab) +
     ggplot2::labs(title = rp_title("Normal Q-Q of residuals"), x = "Normal quantiles", y = rlab) + th +
     ggplot2::theme(legend.position = "none")
@@ -419,7 +455,7 @@ pm_resid_plots <- function(model, d, re, nlab, tooltip = FALSE, dense = "auto") 
     rd <- data.frame(value = re$value, label = re$label)
     rd$theoretical <- stats::qnorm(stats::ppoints(nrow(rd)))[rank(rd$value, ties.method = "first")]
     ql <- stats::quantile(rd$value, c(0.25, 0.75)); s3 <- diff(ql) / diff(qn)
-    p3 <- ggplot2::ggplot() + ggplot2::geom_abline(intercept = ql[1] - s3 * qn[1], slope = s3, colour = "grey40") +
+    p3 <- ggplot2::ggplot() + ggplot2::geom_abline(intercept = ql[1] - s3 * qn[1], slope = s3, colour = sty$guide) +
       pts(rd, "theoretical", "value", colour = FALSE) + lab(rd, "theoretical", "value", top(rd$value, nlab)) +
       ggplot2::labs(title = rp_title(paste0("Normal Q-Q of random effects: ", re$what, " | ", re$term)),
                     x = "Normal quantiles", y = "Predicted random effects") + th
@@ -436,9 +472,9 @@ pm_resid_plots <- function(model, d, re, nlab, tooltip = FALSE, dense = "auto") 
       ac$lim <- lim
       p3 <- ggplot2::ggplot(ac, ggplot2::aes(x = .data$lag)) +
         ggplot2::geom_segment(ggplot2::aes(xend = .data$lag, y = 0, yend = .data$ACF), colour = col, linewidth = 0.8) +
-        ggplot2::geom_line(ggplot2::aes(y = .data$lim), linetype = 2, colour = "grey40", na.rm = TRUE) +
-        ggplot2::geom_line(ggplot2::aes(y = -.data$lim), linetype = 2, colour = "grey40", na.rm = TRUE) +
-        ggplot2::geom_hline(yintercept = 0) +
+        ggplot2::geom_line(ggplot2::aes(y = .data$lim), linetype = 2, colour = sty$guide, na.rm = TRUE) +
+        ggplot2::geom_line(ggplot2::aes(y = -.data$lim), linetype = 2, colour = sty$guide, na.rm = TRUE) +
+        ggplot2::geom_hline(yintercept = 0, colour = sty$guide) +
         ggplot2::labs(title = rp_title("Autocorrelation of normalized residuals"), x = "Lag", y = "Autocorrelation") + th
     }
   } else {
@@ -465,14 +501,14 @@ pm_resid_plots <- function(model, d, re, nlab, tooltip = FALSE, dense = "auto") 
       cal <- data.frame(fitted = tapply(od$fitted, bin, mean), observed = tapply(od$observed, bin, mean),
                         n = as.vector(table(bin)))
       p4 <- ggplot2::ggplot(cal, ggplot2::aes(x = .data$fitted, y = .data$observed)) +
-        ggplot2::geom_abline(intercept = 0, slope = 1, colour = "grey40") +
+        ggplot2::geom_abline(intercept = 0, slope = 1, colour = sty$guide) +
         ggplot2::geom_point(ggplot2::aes(size = .data$n), colour = col) +
         ggplot2::scale_size_area(max_size = 4, guide = "none") + ggplot2::coord_equal(xlim = 0:1, ylim = 0:1) +
         ggplot2::labs(title = rp_title("Calibration (tenths of fitted values)"), x = "Mean fitted probability",
                       y = "Observed proportion") + th
     } else if (nrow(od)) {
       p4 <- ggplot2::ggplot() + scatter(od, "observed", "fitted") +
-        ggplot2::geom_abline(intercept = 0, slope = 1, colour = "grey40") +
+        ggplot2::geom_abline(intercept = 0, slope = 1, colour = sty$guide) +
         ggplot2::labs(title = rp_title("Fitted vs observed"), x = attr(d, "olab"), y = "Fitted values") + th +
         ggplot2::theme(legend.position = "none")
     } else {

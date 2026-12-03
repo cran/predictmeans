@@ -400,6 +400,7 @@ NULL
 df_term <- function(model, modelterm, covariate=NULL, ctrmatrix=NULL, ctrnames=NULL,
                     df_method=c("Kenward-Roger", "Satterthwaite", "containment", "between-within", "KR-expected", "KR-average"), ...) {
   pm_defunct("df_term", match.call(), strict = TRUE, formals_of = formals(sys.function()))
+  pm_bayes_refuse(model, "df_term()")                    # (Bayesian fits: no df, R/bayes.R)
   pm_df_term(model, modelterm, covariate, ctrmatrix, ctrnames, type = match.arg(df_method))
 }
 
@@ -828,7 +829,9 @@ pm_special_terms <- function(f) {
       out[[length(out) + 1L]] <<- e
       return(invisible())
     }
-    for (a in as.list(e)[-1]) walk(a)
+    # (an empty argument, as in x[, 1], is the empty symbol: skipped, not passed on)
+    args <- as.list(e)[-1]
+    for (i in seq_along(args)) if (!identical(args[[i]], quote(expr = ))) walk(args[[i]])
   }
   walk(f[[length(f)]])
   out
@@ -851,6 +854,8 @@ pm_random_terms <- function(f) {
 ## glmer fits, NA for other classes. SAS notes such fits as "Estimated G
 ## matrix is not positive definite".
 pm_singular <- function(model) {
+  # clmm: a random-effect SD at 0 (below 1e-3, ordinal's own boundary), treated as known (pm_ord_vcov())
+  if (inherits(model, "clmm")) return(any(vapply(model$ST, function(m) any(diag(as.matrix(m)) <= 1e-3), logical(1))))
   if (!inherits(model, "merMod")) return(NA)
   isTRUE(tryCatch(lme4::isSingular(model), error = function(e) FALSE))
 }
@@ -868,7 +873,7 @@ pm_note_singular <- function(model) {
 ## mu, not the overall mean (1 - pi) mu. Returns "conditional" (the settings
 ## field) with the message as attribute, or NULL.
 pm_zi_component <- function(model) {
-  if (inherits(model, "semireg")) model <- model$semer
+  model <- pm_fit(model)
   if (!inherits(model, "glmmTMB")) return(NULL)
   zf <- model$modelInfo$allForm$ziformula
   if (is.null(zf) || identical(paste(deparse(zf), collapse = ""), "~0")) return(NULL)
@@ -882,3 +887,7 @@ pm_zi_component <- function(model) {
 ## Removed in 2.0: predictmeans(letter_ci = TRUE).
 #' @export
 ci_mcp <- function(...) pm_defunct_fun("ci_mcp")
+
+## Evaluate quietly (no warnings, no messages): for refits and fits whose
+## notes the caller reports in its own way.
+pm_quiet <- function(expr) suppressWarnings(suppressMessages(expr))

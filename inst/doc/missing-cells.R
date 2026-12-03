@@ -5,6 +5,25 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = TRUE, warning =
 library(predictmeans)
 
 ## -----------------------------------------------------------------------------
+set.seed(11)
+dft <- expand.grid(rep = 1:3, trt = factor(c("A", "B")), farm = factor(c("F1", "F2")),
+                   date = factor(c("d1", "d2")))
+dft <- dft[!(dft$date == "d2" & dft$farm == "F2" & dft$trt == "B"), ]
+dft$y <- 5 + as.integer(dft$farm) * as.integer(dft$date) + 0.5 * (dft$trt == "B") +
+  rnorm(nrow(dft), 0, 0.3)
+fd <- lm(y ~ date/farm + date*trt, data = dft)
+predictmeans(fd, "date:trt")$means[, c("date", "trt", "estimate", "n")]
+
+## -----------------------------------------------------------------------------
+data(yates_missing)
+ym <- yates_missing
+with(ym[!is.na(ym$y), ], table(n, p, k))
+fy <- lmer(y ~ n * p * k + (1 | block), data = ym)
+pm_np <- predictmeans(fy, "n:p", pairwise = TRUE)
+pm_np$means[, c("n", "p", "estimate", "std.error", "df", "n")]
+pm_np$pairs[, c("level1", "level2", "estimate", "std.error", "df", "p.value")]
+
+## -----------------------------------------------------------------------------
 Oats <- as.data.frame(nlme::Oats)
 Oats$N <- factor(Oats$nitro)
 Om <- subset(Oats, !(Variety == "Victory" & N == "0.6"))
@@ -38,16 +57,6 @@ head(within[, c("level1", "level2", "by", "estimate", "p.adj")])
 cm <- specify_contrast(Kmatrix(fm, "N:Variety"),
   N_effect_GR_and_M = (`0.6:Golden Rain` + `0.6:Marvellous`)/2 - (`0:Golden Rain` + `0:Marvellous`)/2)
 contrastmeans(fm, "N:Variety", ctrmatrix = cm)[[1]]
-
-## -----------------------------------------------------------------------------
-set.seed(11)
-dft <- expand.grid(rep = 1:3, trt = factor(c("A", "B")), farm = factor(c("F1", "F2")),
-                   date = factor(c("d1", "d2")))
-dft <- dft[!(dft$date == "d2" & dft$farm == "F2" & dft$trt == "B"), ]
-dft$y <- 5 + as.integer(dft$farm) * as.integer(dft$date) + 0.5 * (dft$trt == "B") +
-  rnorm(nrow(dft), 0, 0.3)
-fd <- lm(y ~ date/farm + date*trt, data = dft)
-predictmeans(fd, "date:trt")$means[, c("date", "trt", "estimate", "n")]
 
 ## -----------------------------------------------------------------------------
 set.seed(3)

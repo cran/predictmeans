@@ -374,6 +374,81 @@ own random number stream.</p>
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>Oats <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(nlme<span class="sc">::</span>Oats)</span>
 <span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>Oats<span class="sc">$</span>nitro <span class="ot">&lt;-</span> <span class="fu">factor</span>(Oats<span class="sc">$</span>nitro)</span>
 <span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>fm <span class="ot">&lt;-</span> <span class="fu">lmer</span>(yield <span class="sc">~</span> nitro <span class="sc">*</span> Variety <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Block<span class="sc">/</span>Variety), <span class="at">data =</span> Oats)</span></code></pre></div>
+<div id="which-to-use" class="section level2">
+<h2>Which to use</h2>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Terms, coefficients, pairs, contrasts</th>
+<th>Random effects, nested models</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>lm</code>, <code>aov</code></td>
+<td><code>permmodels()</code> (Freedman–Lane)</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td><code>glm</code></td>
+<td><code>permmodels()</code> (Freedman–Lane on the working scale)</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td><code>lmer</code>, <code>lme</code>, <code>gls</code></td>
+<td><code>permmodels()</code> (Freedman–Lane with refits); or the
+Kenward–Roger F test</td>
+<td><code>varcomp(test = TRUE)</code> (<code>lmer</code>);
+<code>test_method = &quot;bootstrap&quot;</code> for small data;
+<code>permlmer()</code></td>
+</tr>
+<tr class="even">
+<td><code>glmer</code>, <code>glmmTMB</code></td>
+<td><code>permmodels()</code> (Freedman–Lane on the working scale, with
+refits)</td>
+<td><code>varcomp(test = TRUE)</code>,
+<code>test_method = &quot;bootstrap&quot;</code> for small data;
+<code>permlmer()</code>: working scale; quantile residuals for 0/1
+responses</td>
+</tr>
+<tr class="odd">
+<td>designed experiments</td>
+<td><code>permmodels(perms = permindex(...))</code> for a randomisation
+test</td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>lm</code>, <code>glm</code> with unequal variances</td>
+<td><code>permmodels(robust = TRUE)</code> (HC3 statistics, sign
+flips)</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>several responses, same units</td>
+<td><code>permcombine()</code> of <code>permmodels()</code> results with
+the same <code>seed</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>With large samples and well-behaved residuals the F and t tests
+(with Kenward–Roger df for <code>lmer</code>) agree closely with these,
+at a fraction of the time.</li>
+<li><code>bootmodels()</code> simulates from the global null model; it
+is useful as a check for GLMMs and very small samples.</li>
+<li>The choices come from simulation studies of the type I error and
+power of each scheme (in the package sources:
+<code>dev/permutation-plan.md</code> and
+<code>dev/sim-study/</code>).</li>
+</ul>
+</div>
 <div id="how-the-data-are-permuted" class="section level2">
 <h2>How the data are permuted</h2>
 <p><code>permmodels()</code> has two schemes.</p>
@@ -532,15 +607,15 @@ GLMM):</p>
 <span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co">#&gt; Coefficients of (fixed) effects:</span></span>
 <span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="co">#&gt;               Estimate Std. Error t value Perm_p_value</span></span>
-<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt; (Intercept)    -1.1399      0.559 -2.0390           NA</span></span>
-<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="co">#&gt; Treatmentdrug   0.7207      0.307  2.3476        0.075</span></span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt; (Intercept)    -1.1399     0.5591 -2.0389           NA</span></span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="co">#&gt; Treatmentdrug   0.7207     0.3070  2.3474        0.075</span></span>
 <span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="co">#&gt; Note: Perm_p_value of t test is obtained using &#39;199&#39; Freedman-Lane permutations. The smallest attainable p-value is 1/(199 + 1) = 0.005.</span></span>
 <span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a><span class="co">#&gt; ANOVA:</span></span>
 <span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a><span class="co">#&gt; Type I F tests on the working (link) scale (Freedman-Lane permutations; the working linear mixed model refitted to each permuted data set)</span></span>
 <span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a><span class="co">#&gt;           Df F value Perm_p_value</span></span>
-<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a><span class="co">#&gt; Treatment  1  5.5114        0.075</span></span>
+<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a><span class="co">#&gt; Treatment  1  5.5102        0.075</span></span>
 <span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb7-19"><a href="#cb7-19" tabindex="-1"></a><span class="co">#&gt; Note: Perm_p_value of F test is obtained using &#39;199&#39; Freedman-Lane permutations. The smallest attainable p-value is 1/(199 + 1) = 0.005.</span></span>
 <span id="cb7-20"><a href="#cb7-20" tabindex="-1"></a><span class="co">#&gt; </span></span>
@@ -549,8 +624,12 @@ GLMM):</p>
 <span id="cb7-23"><a href="#cb7-23" tabindex="-1"></a><span class="co">#&gt;   about 0.015 at p = 0.05). Use nperm = 999 or more (4999 for reporting);</span></span>
 <span id="cb7-24"><a href="#cb7-24" tabindex="-1"></a><span class="co">#&gt;   &#39;seed&#39; makes it reproducible.</span></span></code></pre></div>
 </div>
-<div id="testing-random-effects-varcomptest-true" class="section level2">
-<h2>Testing random effects: <code>varcomp(test = TRUE)</code></h2>
+<div id="testing-random-effects" class="section level2">
+<h2>Testing random effects</h2>
+<p>Two routes: a likelihood-ratio test of each variance component in one
+fit, or a permutation test comparing two nested models.</p>
+<div id="one-fit-varcomptest-true" class="section level3">
+<h3>One fit: <code>varcomp(test = TRUE)</code></h3>
 <p>The quickest way to ask whether each random effect is needed is
 <code>varcomp(test = TRUE)</code> (<code>lmer</code>,
 <code>glmer</code>, <code>glmmTMB</code> and <code>semireg()</code>
@@ -602,8 +681,8 @@ four cores; glmmTMB fits are slower).</p>
 without it; <code>permlmer()</code>, below, compares any two nested
 models the user writes.</p>
 </div>
-<div id="testing-random-effects-permlmer" class="section level2">
-<h2>Testing random effects: <code>permlmer()</code></h2>
+<div id="two-nested-models-permlmer" class="section level3">
+<h3>Two nested models: <code>permlmer()</code></h3>
 <p><code>permlmer()</code> compares two nested mixed models with a
 permutation likelihood-ratio test (Lee and Braun 2012). This is useful
 for random effects, where the usual chi-square reference distribution is
@@ -615,9 +694,9 @@ the slope for <code>Days</code> vary between subjects?</p>
 <span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="co">#&gt; Models:</span></span>
 <span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="co">#&gt; lmer0: Reaction ~ Days + (1 | Subject)</span></span>
 <span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt; lmer1: Reaction ~ Days + (Days | Subject)</span></span>
-<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">#&gt;       npar    AIC    BIC  logLik deviance  Chisq Df Pr(&gt;Chisq) Perm-p</span></span>
-<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="co">#&gt; lmer0    4 1794.5 1807.2 -893.23   1786.5                            </span></span>
-<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="co">#&gt; lmer1    6 1755.6 1774.8 -871.81   1743.6 42.837  2   4.99e-10   0.01</span></span></code></pre></div>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">#&gt;       npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(&gt;Chisq) Perm-p</span></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="co">#&gt; lmer0    4 1794.5 1807.2 -893.23    1786.5                            </span></span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="co">#&gt; lmer1    6 1755.6 1774.8 -871.81    1743.6 42.837  2   4.99e-10   0.01</span></span></code></pre></div>
 <p>For GLMMs (<code>glmer</code> or <code>glmmTMB</code>) the same is
 done on the working scale. For 0/1 responses, where the working scale
 fails with rare events or tiny clusters, randomised quantile residuals
@@ -632,12 +711,13 @@ vary between locations, beyond the variation between broods?</p>
 <span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a><span class="co">#&gt; Models:</span></span>
 <span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a><span class="co">#&gt; m0: TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD)</span></span>
 <span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a><span class="co">#&gt; m1: TICKS ~ YEAR + scale(HEIGHT) + (1 | BROOD) + (1 | LOCATION)</span></span>
-<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="co">#&gt;    npar    AIC    BIC  logLik deviance  Chisq Df Pr(&gt;Chisq) Perm-p</span></span>
-<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="co">#&gt; m0    5 1988.1 2008.1 -989.04   1978.1                            </span></span>
-<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a><span class="co">#&gt; m1    6 1987.9 2011.9 -987.94   1975.9 2.1992  1    0.13808   0.08</span></span></code></pre></div>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="co">#&gt;    npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(&gt;Chisq) Perm-p</span></span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="co">#&gt; m0    5 1988.1 2008.1 -989.04    1978.1                            </span></span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a><span class="co">#&gt; m1    6 1987.9 2011.9 -987.94    1975.9 2.1992  1    0.13809   0.08</span></span></code></pre></div>
 <p>For an ANOVA table of the fixed terms of an <code>lmer</code> or
 <code>glmer</code> model with permutation p-values, use
 <code>permmodels()</code> (above).</p>
+</div>
 </div>
 <div id="permutations-restricted-by-the-design-permindex" class="section level2">
 <h2>Permutations restricted by the design: <code>permindex()</code></h2>
@@ -665,13 +745,13 @@ compares the statistics. For the clinical trial data:</p>
 <span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="co">#&gt; Coefficients of (fixed) effects:</span></span>
 <span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="co">#&gt;               Estimate Std. Error z value Pr(&gt;|z|) Boot_p_value</span></span>
-<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="co">#&gt; (Intercept)    -1.1960     0.5501 -2.1740   0.0297           NA</span></span>
-<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="co">#&gt; Treatmentdrug   0.7379     0.2975  2.4802   0.0131         0.03</span></span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="co">#&gt; (Intercept)    -1.1965     0.5529 -2.1641   0.0305           NA</span></span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="co">#&gt; Treatmentdrug   0.7382     0.3004  2.4575   0.0140         0.03</span></span>
 <span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="co">#&gt; ANOVA:</span></span>
 <span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a><span class="co">#&gt; Analysis of Variance Table</span></span>
 <span id="cb13-11"><a href="#cb13-11" tabindex="-1"></a><span class="co">#&gt;           npar Sum Sq Mean Sq F value Boot_p_value</span></span>
-<span id="cb13-12"><a href="#cb13-12" tabindex="-1"></a><span class="co">#&gt; Treatment    1 6.2004  6.2004  6.2004         0.03</span></span>
+<span id="cb13-12"><a href="#cb13-12" tabindex="-1"></a><span class="co">#&gt; Treatment    1 6.2054  6.2054  6.2054         0.03</span></span>
 <span id="cb13-13"><a href="#cb13-13" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb13-14"><a href="#cb13-14" tabindex="-1"></a><span class="co">#&gt; Note: Boot_p_value is from &#39;99&#39; parametric bootstrap samples under the global null model. The smallest attainable p-value is 1/(99 + 1) = 0.01.</span></span>
 <span id="cb13-15"><a href="#cb13-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
@@ -685,7 +765,7 @@ table then says <code>&quot;bootstrap&quot;</code>:</p>
 <span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>                    <span class="at">ncore =</span> <span class="dv">1</span>)</span>
 <span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a>pmb<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;p.value&quot;</span>, <span class="st">&quot;p.method&quot;</span>)]</span>
 <span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="co">#&gt;    level1 level2   estimate p.value  p.method</span></span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="co">#&gt; 1 control   drug -0.7378753    0.03 bootstrap</span></span></code></pre></div>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="co">#&gt; 1 control   drug -0.7382041    0.03 bootstrap</span></span></code></pre></div>
 </div>
 <div id="unequal-variances-robust-true" class="section level2">
 <h2>Unequal variances: <code>robust = TRUE</code></h2>
@@ -762,81 +842,6 @@ model.</p>
 difference at each of several time points,
 <code>contrastmeans(..., permlist = , adj = &quot;westfall&quot;)</code> gives the
 max-statistic (step-down max-|t|) adjustment over the time points.</p>
-</div>
-<div id="which-to-use" class="section level2">
-<h2>Which to use</h2>
-<table>
-<colgroup>
-<col width="33%" />
-<col width="33%" />
-<col width="33%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Model</th>
-<th>Terms, coefficients, pairs, contrasts</th>
-<th>Random effects, nested models</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>lm</code>, <code>aov</code></td>
-<td><code>permmodels()</code> (Freedman–Lane)</td>
-<td>—</td>
-</tr>
-<tr class="even">
-<td><code>glm</code></td>
-<td><code>permmodels()</code> (Freedman–Lane on the working scale)</td>
-<td>—</td>
-</tr>
-<tr class="odd">
-<td><code>lmer</code>, <code>lme</code>, <code>gls</code></td>
-<td><code>permmodels()</code> (Freedman–Lane with refits); or the
-Kenward–Roger F test</td>
-<td><code>varcomp(test = TRUE)</code> (<code>lmer</code>);
-<code>test_method = &quot;bootstrap&quot;</code> for small data;
-<code>permlmer()</code></td>
-</tr>
-<tr class="even">
-<td><code>glmer</code>, <code>glmmTMB</code></td>
-<td><code>permmodels()</code> (Freedman–Lane on the working scale, with
-refits)</td>
-<td><code>varcomp(test = TRUE)</code>,
-<code>test_method = &quot;bootstrap&quot;</code> for small data;
-<code>permlmer()</code>: working scale; quantile residuals for 0/1
-responses</td>
-</tr>
-<tr class="odd">
-<td>designed experiments</td>
-<td><code>permmodels(perms = permindex(...))</code> for a randomisation
-test</td>
-<td></td>
-</tr>
-<tr class="even">
-<td><code>lm</code>, <code>glm</code> with unequal variances</td>
-<td><code>permmodels(robust = TRUE)</code> (HC3 statistics, sign
-flips)</td>
-<td></td>
-</tr>
-<tr class="odd">
-<td>several responses, same units</td>
-<td><code>permcombine()</code> of <code>permmodels()</code> results with
-the same <code>seed</code></td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<ul>
-<li>With large samples and well-behaved residuals the F and t tests
-(with Kenward–Roger df for <code>lmer</code>) agree closely with these,
-at a fraction of the time.</li>
-<li><code>bootmodels()</code> simulates from the global null model; it
-is useful as a check for GLMMs and very small samples.</li>
-<li>The choices come from simulation studies of the type I error and
-power of each scheme (in the package sources:
-<code>dev/permutation-plan.md</code> and
-<code>dev/sim-study/</code>).</li>
-</ul>
 </div>
 <div id="references" class="section level2">
 <h2>References</h2>

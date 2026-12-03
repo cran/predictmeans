@@ -12,3 +12,11 @@ dfs <- sapply(c("containment", "between-within", "Satterthwaite", "Kenward-Roger
 rownames(dfs) <- c("Golden Rain - Marvellous", "Golden Rain - Victory", "Marvellous - Victory")
 round(dfs, 2)
 
+## -----------------------------------------------------------------------------
+data(harvey_lsmeans)
+fh <- lmer(adg ~ line + damage + weanage + (1 | line:sire), data = harvey_lsmeans)
+anova(fh)
+ph <- predictmeans(fh, "line", pairwise = TRUE)
+ph$means[, c("line", "weanage", "estimate", "std.error", "df")]
+ph$pairs[, c("level1", "level2", "estimate", "std.error", "df", "p.value")]
+

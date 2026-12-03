@@ -96,24 +96,30 @@ pm_tidy_parts <- function(e) {
       avg <- "link"
     } else {
       bf <- pm_back_funs(back, trans, model, isTRUE(g("link_scale")))
-      if (ba) ba_sigma <- sqrt(bs$s2)
+      rows_ <- match(rownames(K), rownames(KK))
+      # the variance of the random part: one, or one per mean with random
+      # slopes or curves (pm_bias_rows(), R/response-scale.R)
+      v_ <- if (ba) pm_bias_rows(bs, g("ctr.matrix")$refgrid, rows_) else 0
+      # (settings: the SD averaged over; one per mean when it depends on the row)
+      # (average = "response" with random slopes: each grid cell its own SD, none of them the means': NA)
+      if (ba) ba_sigma <- if (identical(avg, "response") && length(bs$terms)) NA_real_ else
+        if (length(unique(v_)) == 1L) sqrt(v_[1]) else sqrt(v_)
       # the mean of the back-transformed response (R/back-transform.R)
       bias <- pm_bias_funs(bf, bs$s2, bs$method)
       hb <- bias$h
       db <- bias$d
       if (identical(avg, "response")) {
         mp_ <- g("mp")
-        ra <- pm_response_average(g("ctr.matrix")$refgrid, match(rownames(K), rownames(KK)), mp_$coef, mp_$vcov,
-                                  hb, db)
+        ra <- pm_response_average(g("ctr.matrix")$refgrid, rows_, mp_$coef, mp_$vcov, hb, db, bs = bs)
         means$response <- ra$mu
         means$response.std.error <- ra$se
         means$response.conf.low <- ra$mu - crit*ra$se
         means$response.conf.high <- ra$mu + crit*ra$se
       } else {
-        means$response <- hb(est)
-        means$response.std.error <- abs(db(est))*se
-        lo <- hb(means$conf.low)
-        hi <- hb(means$conf.high)
+        means$response <- hb(est, v_)
+        means$response.std.error <- abs(db(est, v_))*se
+        lo <- hb(means$conf.low, v_)
+        hi <- hb(means$conf.high, v_)
         means$response.conf.low <- pmin(lo, hi)
         means$response.conf.high <- pmax(lo, hi)
       }
@@ -188,14 +194,22 @@ pm_tidy_parts <- function(e) {
     kind <- pm_ratio_kind(trans, model, isTRUE(g("link_scale")))
     if (!is.null(kind)) {
       crit_p <- crit
-      pre <- if (kind == "log") "ratio" else "odds.ratio"
+      pre <- switch(kind, log = "ratio", logit = "odds.ratio", hazard = "hazard.ratio", time = "time.ratio")
       pairs[[pre]] <- exp(cm)
       pairs[[paste0(pre, ".conf.low")]] <- exp(cm - crit_p*ci_se)
       pairs[[paste0(pre, ".conf.high")]] <- exp(cm + crit_p*ci_se)
     }
+    # class probabilities (R/categorical.R): pairs of two classes compare different things, left out
+    cv <- if (inherits(model, "pm_catfit")) model$var
+    if (!is.null(cv) && cv %in% names(label)) {
+      cl <- as.character(label[[cv]])
+      pairs <- pairs[cl[pt$i] == cl[pt$j], , drop = FALSE]
+    }
   }
 
   ## Settings
+  # class probabilities (R/categorical.R) are averaged on the probability (response) scale
+  if (inherits(model, "pm_catfit") && model$what != "link") avg <- "response"
   df_method <- if (perm) {
     "permutation"
   } else if (length(g("Df")) && isTRUE(g("df_user"))) {
@@ -210,8 +224,10 @@ pm_tidy_parts <- function(e) {
     adjust = adj,
     atvar = atvar,
     df_method = df_method,
+    df_cases = pm_df_cases(g("inf"), user = perm || identical(df_method, "user")),           # inner-outer: what the residual stratum counts (R/df-innerouter.R)
     vcov_adjust = isTRUE(g("vcov_adjust")),
     vcov = if (is.null(g("vcov_label"))) "model" else g("vcov_label"),
+    source = pm_fb_label(model),                 # where the basis comes from (R/foreign.R)
     equivalence = pm_equiv_margins(g("equivalence")),
     comparison = cmp,
     back_transform = pm_back_label(means, g("trans_by"), isTRUE(g("link_scale")), model, ba, avg),
@@ -220,10 +236,11 @@ pm_tidy_parts <- function(e) {
     bias_adjust = ba_sigma,
     singular = pm_singular(model),
     average = avg,
+    weights_by = g("ctr.matrix")$weights_by,     # what "proportional" etc. count: rows or frequency weights
     nperm = if (perm) pm_perm_n(permlist) else NA_integer_,
     covariates = if (length(cov_cols)) unique(label[cov_cols]) else NULL,
-    component = if (is.null(pm_zi_component(model))) NA_character_ else g("mean_type"),
-    model_class = class(model)[1],
+    component = if (is.null(pm_zi_component(model)) && !pm_is_ziplss(model)) NA_character_ else g("mean_type"),
+    model_class = class(pm_cat_fit(model))[1],     # (the fit, not predictmeans' carrier: R/categorical.R)
     version = as.character(utils::packageVersion("predictmeans"))
   )
   zi <- pm_zi_component(model)
@@ -260,7 +277,7 @@ pm_tidy_parts <- function(e) {
 ## pm_back_funs()).
 pm_back_deriv <- function(trans, eta, model, link_scale) {
   if (link_scale) {
-    fam <- tryCatch(stats::family(model), error = function(e) NULL)
+    fam <- pm_means_family(model)
     link <- if (is.list(fam)) fam$link else NULL
     if (is.character(link) && link %in% c("logit", "probit", "cauchit", "cloglog", "identity", "log", "sqrt",
                                           "1/mu^2", "inverse")) {
@@ -274,10 +291,14 @@ pm_back_deriv <- function(trans, eta, model, link_scale) {
 }
 
 ## "log" when differences of the means are log ratios (log link or
-## trans = exp), "logit" for log odds ratios, else NULL.
+## trans = exp), "logit" for log odds ratios, "hazard" for log hazard ratios
+## (Cox models), "time" for log time ratios (survreg on log time), else NULL.
 pm_ratio_kind <- function(trans, model, link_scale) {
+  ex <- link_scale || identical(trans, exp)
+  if (inherits(model, c("coxph", "coxme"))) return(if (ex) "hazard")
+  if (inherits(model, "survreg")) return(if (ex && !is.null(pm_linkinv.survreg(model))) "time")
   if (link_scale) {
-    fam <- tryCatch(stats::family(model), error = function(e) NULL)
+    fam <- pm_means_family(model)
     link <- if (is.list(fam)) fam$link else ""
     if (identical(link, "log")) return("log")
     if (identical(link, "logit")) return("logit")
@@ -286,7 +307,17 @@ pm_ratio_kind <- function(trans, model, link_scale) {
   if (identical(trans, exp)) "log" else NULL
 }
 
-## Add the stable slots and set the class.
+## (pm_finish(): add the stable slots and set the class.)
+## The family of the scale the means are on, for the link's name and derivative: family(model), except for a
+## gam with several linear predictors (pm_linkinv.gam(), R/adapter.R), whose means are of the first predictor
+## (or the log overall means of ziplss): a log link where the means are back-transformed with exp, else none.
+pm_means_family <- function(model) {
+  if (inherits(model, "gam") && isTRUE(model$family$nlp > 1)) {
+    return(if (pm_gam_lp(model) == 1L && model$family$family %in% c("twlss", "gammals", "ziplss")) list(link = "log"))
+  }
+  tryCatch(stats::family(model), error = function(e) NULL)
+}
+
 pm_finish <- function(outputlist, parts) {
   outputlist$means <- parts$means
   outputlist$pairs <- parts$pairs

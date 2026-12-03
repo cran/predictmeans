@@ -18,7 +18,7 @@ semireg(formula, data, family = NULL, REML = TRUE,
 
 \item{REML}{Logical scalar - Should the estimates be chosen to optimize the REML criterion (as opposed to the log-likelihood)?}
 
-\item{control}{A list (of correct class, resulting from lmerControl() or glmerControl() respectively) containing control parameters, including the nonlinear optimizer to be used and parameters to be passed through to the nonlinear optimizer, see the *lmerControl documentation for details. The default is \code{lmerControl(optimizer = "nloptwrap")} (\code{"bobyqa"} in 1.x), also used for generalized fits.}
+\item{control}{A list (of correct class, resulting from lmerControl() or glmerControl() respectively) containing control parameters, including the nonlinear optimizer to be used and parameters to be passed through to the nonlinear optimizer, see the *lmerControl documentation for details. The default is \code{lmerControl(optimizer = "nloptwrap")} (\code{"bobyqa"} in 1.x) for gaussian fits and \code{glmerControl(optimizer = "bobyqa")} (bobyqa in both stages) for generalized fits. A generalized fit also takes \code{lmerControl()} (its one optimizer for both stages). The \code{checkConv} settings are used for lme4's convergence check, with the number of parameters counted as \code{glmer()} does (variance parameters, plus fixed effects for generalized fits).}
 
 \item{start}{Starting values, as for \code{lmer} or \code{glmer}.}
 
@@ -47,7 +47,8 @@ dimension, smoothing variance and whether it is estimated as a straight line), t
 variance components and any advice. The \code{smooth}, \code{term} and \code{covariate} columns are the values
 \code{\link{semipred}} takes for \code{sm_term} and \code{covariate}. \code{summary()} adds the summary of the fitted
 mixed model (\code{summary(fit)$model}); \code{tidy(fit)} returns the smooth table and \code{tidy(fit, "fixed")} the
-fixed effects with standard errors. \code{coef()}, \code{fixef()}, \code{vcov()}, \code{fitted()},
+fixed effects with standard errors. A term fitted as another (\code{te()} as \code{t2()}) is printed below the
+table and kept in \code{attr(tidy(fit), "requested")} (the term as written and the call fitted). \code{coef()}, \code{fixef()}, \code{vcov()}, \code{fitted()},
 \code{residuals()}, \code{logLik()}, \code{AIC()}, \code{nobs()}, \code{family()}, \code{VarCorr()} and
 \code{ranef()} work as for the fitted mixed model, and \code{formula()} gives the formula as written.
 \code{anova()} tests the terms and smooths; notes on the fit are in \code{attr(, "advice")} (\code{\link{advice}}).
@@ -91,7 +92,7 @@ slopes:
   \code{s(x1, x2)} \tab isotropic surface (thin plate) \tab \code{x1 + x2} \cr
   \code{s(x, bs = "os", k = 10)} \tab O'Sullivan spline with \code{k} interior knots (1.x \code{smZ(x, k = 10)}); \code{xt = list(knots = , range = )} sets the interior knots and the range \tab \code{x} \cr
   \code{s(x1, x2, bs = "ztps", k = 6)} \tab low-rank thin plate with \code{k} knots (1.x \code{smZ(cbind(x1, x2), type = "Ztps", k = 6)}); \code{xt = list(knots = )} sets the knots (a two-column matrix) \tab \code{x1 + x2} \cr
-  \code{s(x, bs = "user", xt = list(basis = f))} \tab a basis of your own: \code{f(x)} (\code{f(x1, x2)} for two covariates) returns a matrix with a row per value, whose columns get iid random coefficients with one variance (as a matrix in \code{smoothZ}); checked before the fit (see below); \code{xt = list(basis = f, null = "constant")} or \code{"none"} for a smaller fixed part \tab \code{x} (\code{x1 + x2}) \cr
+  \code{s(x, bs = "user", xt = list(basis = f))} \tab a basis of your own: \code{f(x)} (\code{f(x1, x2)} for two covariates) returns a matrix with a row per value, whose columns get iid random coefficients with one variance (as a matrix in \code{smoothZ}); checked before the fit (see below); \code{xt = list(basis = f, null = "constant")} or \code{"none"} for a smaller fixed part; \code{xt = list(basis = f, penalty = S)} for a penalty of your own (see below) \tab \code{x} (\code{x1 + x2}); with a penalty, its null space \cr
   \code{t2(x1, x2)}, \code{t2(x1, x2, bs = c("cr", "ps"), k = c(6, 8))} \tab tensor-product surface (covariates on different scales), a variance per penalty; \code{te()} is fitted as \code{t2()} \tab \code{x1 + x2 + x1:x2} \cr
   \code{s(x, bs = "cs")}, \code{"ts"} \tab shrinkage smooths (no unpenalised part) \tab none \cr
   \code{s(x, f)} \tab common curve + a deviation curve per level of \code{f}, one variance for the deviations \tab \code{x + f + f:x} \cr
@@ -131,18 +132,37 @@ given, as prediction evaluates it on new values: knots and range belong in the f
 the fit stops with what is wrong and how to put it right when it fails on the data, does not return a numeric
 matrix with a row per value (also for a single value), gives missing or infinite values, gives different values on
 two calls, gives other rows for the same values on part of the data (knots or range taken from the data), or has
-linearly dependent columns or columns in the span of its fixed part; a warning says when it fails just beyond the
-ends of the data (the slopes of \code{semipred(deriv = )} there need it). Its values are checked again at
-prediction.
+columns in the span of its fixed part. Linearly dependent columns, and more columns than observations (a spatial
+basis on a field grid with missing plots, e.g. the five blocks of \pkg{SpATS}'s PSANOVA, or LVIS), are allowed:
+the coefficients are penalised, so the fit stays defined (\code{semireg()} only; \code{semireg_tmb()} stops for
+blocks wider than the data). A dependent column is not neutral: with iid coefficients the curve's covariance is
+\eqn{\sigma_s^2 B B'} (\eqn{B} the basis, \eqn{\sigma_s^2} the smooth's variance), so an extra column (e.g. the
+sum of two others) changes the penalty and the fit, as in \code{mgcv::gam()} with the same basis. With as many
+independent columns as observations or more, the basis can contain the fixed part, which is then not checked:
+the fit is defined, but the fixed intercept and slope are confounded with the smooth (use \code{null = "none"}
+when the basis has them). A basis defined only at the data's points (a lookup on a grid) is fitted, and
+\code{semipred(deriv = )} says that slopes are not available. Its values are checked again at prediction.
+
+Without a penalty the basis's coefficients are iid (a ridge penalty, shrinking the curve towards its fixed part).
+\code{xt = list(basis = f, penalty = S)} gives them the penalty \eqn{\lambda\beta' S\beta} instead (\eqn{S} a
+symmetric positive semi-definite matrix, one row and column per basis column), as \code{mgcv::gam(paraPen = )}:
+e.g. a P-spline from any B-spline basis with \code{S = crossprod(diff(diag(k), differences = 2))}. The penalty's
+null space (functions it leaves alone: the straight line for second differences, the constant for first, the
+quadratic for third; larger or non-polynomial null spaces stop) is then
+the smooth's fixed part, found from the basis as for the mgcv smooths, so \code{xt$null} must be left out or
+\code{"none"}. The basis then has no columns removed: a B-spline basis spans the constant, which the penalty's
+null space and the model's intercept share (as \code{s(x, bs = "ps")}).
 
 The penalised-spline examples fitted by \code{nlme::lme} in Wand's course scripts and in \pkg{HRW} (additive
 models, additive mixed models, thin-plate surfaces with given knots, group-specific curves with a contrast curve)
 give the same REML log-likelihood and fitted values with \code{semireg()} (\code{tests/testthat/test-semireg-golden.R});
 their data are in the package: \code{\link{growthIndiana}}, \code{\link{SBMDfem}}, \code{\link{ozoneCalif}},
 \code{\link{scallop}}, \code{\link{wageTUnion}}, \code{\link{copper}}, whose help pages show the analyses.
-The optimizer is \code{nloptwrap} (lme4's default for \code{lmer}) since 2.0: on these examples it reached the
-same optimum as \code{bobyqa} (1.x's default; \code{control = lmerControl(optimizer = "bobyqa")}) faster, also
-for binomial and Poisson fits. Each smooth block of a formula smooth is scaled as a random intercept (sum of
+The optimizer is \code{nloptwrap} (lme4's default for \code{lmer}) for gaussian fits since 2.0: on these
+examples it reached the same optimum as \code{bobyqa} (1.x's default) faster. Generalized fits use
+\code{bobyqa} unless \code{control} is given: with \code{nloptwrap} they often failed lme4's convergence check,
+which \code{semireg()} runs as \code{lmer()} and \code{glmer()} do (the result is in
+\code{fit$semer@optinfo$conv$lme4}, reported by \code{pm_check()} and \code{advice()}). Each smooth block of a formula smooth is scaled as a random intercept (sum of
 squares equal to the number of observations), so that the optimizer starts near the optimum; the variance of a
 smooth block reported by \code{VarCorr()} or \code{varcomp()} is on that scale.
 

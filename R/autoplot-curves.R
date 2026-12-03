@@ -10,6 +10,7 @@
 #' object (a \pkg{plotly} widget for \code{type = "3d"}): the curves with their bands and the data, surfaces as
 #' filled contours, slopes (\code{semipred(deriv = )}) with the line at zero, or the difference of two curves
 #' (\code{contr}). It reads the tables of the result only, so the layout can be changed without computing again.
+#' \code{plot(x, ...)} draws the same plot (it takes the arguments of \code{autoplot()}).
 #' \code{plot = TRUE} in \code{covariatemeans()} and \code{semipred()} prints it, and \code{$plt} of the result
 #' holds it; their \code{plot_args} (superseded) give the same arguments under their 1.x names. Those settings are
 #' kept in the result (\code{attr(x, "plot_args")}) and are the defaults of \code{autoplot(x)}; arguments given to
@@ -118,7 +119,8 @@ autoplot.pm_curves <- function(object, type = NULL, group = NULL, panel = NULL,
   } else pm_scale_label(s, scale, "axis")
   if (is.null(title) && inherits(object, "covariatemeans")) {
     title <- paste0("Fitted", if (isTRUE(data)) " and observed", " relationship",
-                    if (interval == "ci") paste0(" with ", (1 - s$level)*100, "% ", if (simult) "simultaneous band" else "CI"))
+                    if (interval == "ci") paste0(" with ", (1 - s$level)*100, "% ", if (simult) "simultaneous band" else
+                      if (identical(s$inference, "Bayesian")) "credible interval" else "CI"))
   }
   if (isFALSE(title)) title <- NULL
   if (type == "3d") return(pm_curve_3d(pd, obs, cv, ylab, sty))
@@ -126,13 +128,13 @@ autoplot.pm_curves <- function(object, type = NULL, group = NULL, panel = NULL,
     plt <- ggplot2::ggplot(pd, ggplot2::aes(x = .data[[cv[1]]], y = .data[[cv[2]]])) +
       ggplot2::geom_contour_filled(ggplot2::aes(z = .data$.y)) +
       ggplot2::labs(x = cv[1], y = cv[2], fill = ylab) +
-      ggplot2::theme_bw()
+      pm_theme()
     if (!is.null(obs)) plt <- plt + ggplot2::geom_point(data = obs, ggplot2::aes(x = .data[[cv[1]]], y = .data[[cv[2]]]),
                                                         colour = sty$surface_points, size = 1.5, inherit.aes = FALSE)
   } else {
     grp <- !is.null(pd$.group)
     plt <- ggplot2::ggplot(pd, ggplot2::aes(x = .data[[cv]])) +
-      ggplot2::labs(x = cv, y = ylab) + ggplot2::theme_bw()
+      ggplot2::labs(x = cv, y = ylab) + pm_theme()
     if (!is.null(obs)) {
       plt <- plt + if (grp && !is.null(obs$.group)) {
         ggplot2::geom_point(data = obs, ggplot2::aes(x = .data[[cv]], y = .data$.y, colour = .data$.group),
@@ -172,7 +174,8 @@ autoplot.pm_curves <- function(object, type = NULL, group = NULL, panel = NULL,
       }
     }
     if (slopes) {
-      plt <- plt + ggplot2::geom_hline(yintercept = 0, linetype = 2, colour = sty$ref)
+      plt <- plt + ggplot2::geom_hline(yintercept = 0, linetype = sty$ref_linetype, colour = sty$ref,
+                                                     linewidth = pm_style_defaults$ref_linewidth)
       if (!length(vars)) plt <- plt + pm_sig_bars(object$significant, pd[[cv]], sty)
     }
   }
@@ -188,6 +191,9 @@ autoplot.pm_curves <- function(object, type = NULL, group = NULL, panel = NULL,
   }
   plt
 }
+
+#' @exportS3Method plot pm_curves
+plot.pm_curves <- function(x, ...) pm_plot_via_autoplot(x, ...)
 
 ## Which factors colour the curves and which make the panels. vars: the
 ## factors of modelterm; group, panel: the user's (NULL: default).
@@ -238,7 +244,7 @@ pm_curve_obs <- function(x, scale, cols, lay) {
   d <- attr(x, "plot_data")
   if (!is.data.frame(d) || !all(cols %in% names(d))) return(NULL)
   r <- x$settings$response
-  link <- !is.null(r) && identical(r$scale, "link")
+  link <- !is.null(r) && r$scale %in% c("link", "latent")         # (latent: classes of an ordinal response)
   if (scale == "model" && link) return(NULL)
   y <- if (scale == "response") d$.y_orig else d$.y
   if (is.factor(y) || is.logical(y)) y <- as.numeric(as.factor(y)) - 1
@@ -306,8 +312,10 @@ pm_curve_diff_plot <- function(x, scale, interval, title, sty) {
     list(p[[paste0(pre, a, "low")]], p[[paste0(pre, a, "high")]])
   }
   m <- lim("")
-  tab <- data.frame(xvar = if (length(cv) == 1) p[[cv]] else seq_len(nrow(p)), diff = p$estimate, ses = p$std.error,
-                    Df = p$df, LL = m[[1]], UL = m[[2]])
+  # (Bayesian fits: the posterior SD, and no df)
+  tab <- data.frame(xvar = if (length(cv) == 1) p[[cv]] else seq_len(nrow(p)), diff = p$estimate,
+                    ses = if (is.null(p$std.error)) p$posterior.sd else p$std.error,
+                    Df = if (is.null(p$df)) NA_real_ else p$df, LL = m[[1]], UL = m[[2]])
   tab$includes0 <- tab$LL <= 0 & tab$UL >= 0
   if (kind != "none") {
     tab[[kind]] <- p[[kind]]
@@ -330,14 +338,15 @@ pm_curve_diff_plot <- function(x, scale, interval, title, sty) {
     lev <- s$contrast
     ttl <- if (is.null(title)) paste("Factor", s$modelterm, "level", lev[1], "vs level", lev[2],
                                      "with Points at the Area out of", (1 - s$level) * 100,
-                                     if (simult) "% simultaneous band" else "% CI") else if (!isFALSE(title)) title
+                                     if (simult) "% simultaneous band" else
+                                       if (identical(s$inference, "Bayesian")) "% credible interval" else "% CI") else if (!isFALSE(title)) title
     plt <- ggplot2::ggplot(pd, ggplot2::aes(x = .data[[cv[1]]], y = .data[[cv[2]]])) +
       ggplot2::geom_contour_filled(ggplot2::aes(z = .data$.y)) +
       ggplot2::geom_point(data = sig, ggplot2::aes(x = .data[[cv[1]]], y = .data[[cv[2]]]), colour = sty$surface_points,
                           size = 2.5, shape = 22, inherit.aes = FALSE) +
       ggplot2::labs(x = cv[1], y = cv[2], fill = paste0("Difference (", lev[1], " - ", lev[2], ")",
                                                         if (resp) ", response scale")) +
-      ggplot2::theme_bw() + ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5))
+      pm_theme() + ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5))
     if (!is.null(ttl)) plt <- plt + ggplot2::ggtitle(pm_wrap_title(ttl, 11))
     return(plt)
   }

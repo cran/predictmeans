@@ -14,7 +14,7 @@
 #' \code{plotly::ggplotly()}. Titles, labels and font sizes are changed with \pkg{ggplot2}, e.g.
 #' \code{autoplot(pm) + labs(title = "Yield") + theme_bw(14)}.
 #' @usage
-#' \method{autoplot}{predictmeans}(object, type = c("means", "bar", "ci", "pvalue"),
+#' \method{autoplot}{predictmeans}(object, type = c("means", "bar", "ci", "pvalue", "pairs"),
 #'          interval = c("lsd", "sed", "ci", "comparison", "none"),
 #'          scale = c("auto", "model", "response"),
 #'          data = FALSE, x = NULL, group = NULL, panel = NULL,
@@ -22,6 +22,8 @@
 #'          jitter = 0.1, values = FALSE, ...)
 #'
 #' \method{plot}{predictmeans}(x, ...)
+#'
+#' \method{plot}{pm_bayesmeans}(x, ...)
 #'
 #' \method{summary}{predictmeans}(object, digits = 4, ...)
 #'
@@ -31,7 +33,11 @@
 #'   \code{"bar"}: a bar chart of the means; \code{"ci"}: each mean with its confidence limits, drawn horizontally
 #'   (one row per mean; on the response scale when the means are back-transformed); \code{"pvalue"}: a square level
 #'   plot of the adjusted pairwise p-values (the plot of \code{\link{PMplot}}; with \code{atvar} the comparisons
-#'   within each of its levels are blocks down the diagonal), which needs the \code{pairs} table.
+#'   within each of its levels are blocks down the diagonal), which needs the \code{pairs} table; \code{"pairs"}:
+#'   a forest plot of the pairwise comparisons, one row per pair with its limits (simultaneous ones when \code{adj}
+#'   gives them) and a reference line; when the differences are log ratios (log or logit link, Cox models,
+#'   \code{survreg} on log time) the ratios (ratios of means, odds, hazard or time ratios) are drawn on a log axis
+#'   (\code{scale = "model"}: the differences).
 #'   (\code{"response"} of earlier 2.0 versions is \code{type = "ci"} or \code{scale = "response"}.)
 #' @param interval For \code{"means"} and \code{"bar"}: \code{"lsd"} (the default) draws one bar of the average LSD
 #'   beside the means of each panel, as predictmeans 1.x: two means differ at the level of the result when they are
@@ -89,7 +95,7 @@
 NULL
 
 #' @exportS3Method ggplot2::autoplot predictmeans
-autoplot.predictmeans <- function(object, type = c("means", "bar", "ci", "pvalue"),
+autoplot.predictmeans <- function(object, type = c("means", "bar", "ci", "pvalue", "pairs"),
                                   interval = c("lsd", "sed", "ci", "comparison", "none"),
                                   scale = c("auto", "model", "response"), data = FALSE, x = NULL, group = NULL,
                                   panel = NULL, scales = c("fixed", "free_y"), lines = TRUE, jitter = 0.1,
@@ -102,6 +108,7 @@ autoplot.predictmeans <- function(object, type = c("means", "bar", "ci", "pvalue
   scale <- match.arg(scale)
   scales <- match.arg(scales)
   if (type == "pvalue") return(pm_pvalue_plot(object, values = values))
+  if (type == "pairs") return(pm_pairs_plot(object, scale))
   s <- object$settings
   means <- object$means
   vars <- unlist(strsplit(s$modelterm, ":"))
@@ -142,6 +149,17 @@ autoplot.predictmeans <- function(object, type = c("means", "bar", "ci", "pvalue
   if (any(misread) && interval == "comparison") means$lo[misread] <- means$hi[misread] <- NA_real_
   means$cells <- ifelse(aff, "observed cells", "all cells")
   obs <- pm_plot_data(object, data, vars, scale)
+  # bars: intervals cut at the bars' base 0 where every bar of the panel has one sign
+  cut_status <- NULL
+  if (type == "bar" && interval %in% c("ci", "comparison")) {
+    # one sign decided over the bars a reader compares: within each atvar
+    # level (the comparisons are within it), else over the whole plot
+    within <- intersect(lay$panel, s$atvar)
+    key <- if (length(within)) do.call(paste, c(lapply(means[within], as.character), sep = "\r")) else
+      rep("all", nrow(means))
+    means <- pm_bar_clip(means, key)
+    cut_status <- attr(means, "status")
+  }
 
   ylab <- pm_scale_label(s, scale)
   bar <- if (interval %in% c("lsd", "sed")) pm_plot_bars(object, means, lay, interval)
@@ -155,6 +173,7 @@ autoplot.predictmeans <- function(object, type = c("means", "bar", "ci", "pvalue
   title <- pm_wrap_title(paste0(pm_scale_label(s, scale, "title"), int_label), 14)
   captions <- c(if (any(aff)) "Open points: means over their observed cells only (column 'over')",
                 if (any(misread) && interval == "comparison") "no bar where a mean's pairs are compared on common cells",
+                pm_plot_cut_text(cut_status),
                 bar$caption, if (!is.null(obs)) attr(obs, "caption"),
                 if (!is.null(bar) && scales == "free_y" && type != "ci" && length(lay$panel))
                   "free y scales: read each LSD bar within its own panel only")
@@ -183,9 +202,7 @@ autoplot.predictmeans <- function(object, type = c("means", "bar", "ci", "pvalue
   p + ggplot2::labs(x = if (type == "ci") NULL else lay$x, y = if (type == "ci") NULL else ylab,
                     title = title, subtitle = subtitle, caption = caption) +
     (if (type == "ci") ggplot2::labs(x = ylab)) +
-    ggplot2::theme_bw() +
-    (if (type == "bar") ggplot2::theme(panel.border = ggplot2::element_blank(), axis.line = ggplot2::element_line(),
-                                       panel.grid = ggplot2::element_blank(), legend.position = "top"))
+    pm_theme(open = type == "bar")
 }
 
 #' @exportS3Method plot predictmeans
@@ -194,9 +211,7 @@ plot.predictmeans <- function(x, ...) {
   # plot(): it is the object; use xvar =
   args <- list(...)
   if (!is.null(args$xvar)) { args$x <- args$xvar; args$xvar <- NULL }
-  p <- do.call(autoplot.predictmeans, c(list(x), args))
-  print(p)
-  invisible(p)
+  do.call(pm_plot_via_autoplot, c(list(x), args))
 }
 
 ## Which factor goes where: x, group (lines/colours) and panels. With atvar
@@ -280,6 +295,10 @@ pm_plot_bars <- function(object, means, lay, interval) {
 pm_plot_data <- function(object, data, vars, scale) {
   if (isFALSE(data) || is.null(data)) return(NULL)
   r <- object$settings$response
+  if (!is.null(r$classes)) {           # class means of multinomial and non-parallel fits (R/categorical.R)
+    message("The data are not shown with class means: the observations are classes, not values.")
+    return(NULL)
+  }
   if (is.data.frame(data)) {
     d <- data
     if (is.null(d$.y)) {
@@ -295,6 +314,11 @@ pm_plot_data <- function(object, data, vars, scale) {
   if (is.null(d$.y_orig)) d$.y_orig <- d$.y
   miss <- setdiff(vars, names(d))
   if (length(miss)) stop("The data have no column '", paste(miss, collapse = "', '"), "'.", call. = FALSE)
+  if (scale == "model" && identical(r$scale, "latent")) {
+    message("The data are not shown with latent means (classes of an ordinal response); mean_type = \"prob\" gives ",
+            "the class probabilities.")
+    return(NULL)
+  }
   link <- identical(r$scale, "link")
   if (scale == "model" && link) {
     out <- NULL
@@ -312,6 +336,7 @@ pm_plot_data <- function(object, data, vars, scale) {
 ## Means plot ("means": points and lines; "bar": bars) with one LSD/SED bar
 ## per panel beside the means, or bars on each mean.
 pm_plot_means <- function(means, lay, obs, type, interval, lines, jitter, bar, free = FALSE) {
+  sty <- pm_style_defaults
   x <- lay$x
   grp <- lay$group
   one <- is.null(grp)
@@ -332,9 +357,9 @@ pm_plot_means <- function(means, lay, obs, type, interval, lines, jitter, bar, f
   p <- p + ggplot2::scale_x_discrete(limits = xlev, drop = FALSE,
                                      expand = ggplot2::expansion(add = c(if (has_bar) 0.85 else 0.6, 0.6)))
   if (type == "bar") {
-    p <- p + if (one) ggplot2::geom_col(width = 0.7, fill = "#9ECAE1") else
+    p <- p + if (one) ggplot2::geom_col(width = 0.7, fill = sty$bar_fill) else
       ggplot2::geom_col(position = dodge, width = 0.85)
-    if (!one) p <- p + ggplot2::scale_fill_manual(values = grDevices::colorRampPalette(c("#DEEBF7", "#3182BD"))(ng))
+    if (!one) p <- p + pm_group_scales(sty, ng)[[2]]
   }
   if (!is.null(obs)) {
     pos <- if (one) ggplot2::position_jitter(width = jitter, height = 0, seed = 1) else
@@ -343,21 +368,36 @@ pm_plot_means <- function(means, lay, obs, type, interval, lines, jitter, bar, f
     # 'group'); the open grey circles draw no fill, and it adds no legend
     aes_o <- if (one) ggplot2::aes(x = .data[[x]], y = .data$.yplot) else
       ggplot2::aes(x = .data[[x]], y = .data$.yplot, group = .data[[grp]], fill = .data[[grp]])
-    p <- p + ggplot2::geom_point(aes_o, data = obs, inherit.aes = FALSE, position = pos, colour = "grey50",
-                                 shape = 1, size = 1.4, alpha = 0.7, show.legend = FALSE)
+    p <- p + ggplot2::geom_point(aes_o, data = obs, inherit.aes = FALSE, position = pos, colour = sty$points,
+                                 shape = 1, size = 1.4, alpha = pm_point_alpha(nrow(obs), sty), show.legend = FALSE)
   }
   if (type == "means") {
-    if (lines) p <- p + if (one) ggplot2::geom_line(linewidth = 0.5) else
+    if (lines) p <- p + if (one) ggplot2::geom_line(linewidth = 0.5, colour = sty$line) else
       ggplot2::geom_line(ggplot2::aes(linetype = .data[[grp]]), position = dodge, linewidth = 0.9)
-    p <- p + (if (one) ggplot2::geom_point(ggplot2::aes(shape = .data$cells), size = 2, colour = "red") else
-      ggplot2::geom_point(ggplot2::aes(shape = .data$cells), size = 2, position = dodge)) +
+    p <- p + (if (one) ggplot2::geom_point(ggplot2::aes(shape = .data$cells), size = 2.2, colour = sty$line) else
+      ggplot2::geom_point(ggplot2::aes(shape = .data$cells), size = 2.2, position = dodge)) +
       ggplot2::scale_shape_manual(values = c("all cells" = 16, "observed cells" = 1), guide = "none")
+    if (!one) p <- p + pm_group_scales(sty, ng)[[1]]
   }
   if (interval %in% c("ci", "comparison")) {
-    p <- p + if (one) ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), width = 0.2,
-                                             colour = "blue", na.rm = TRUE) else
-      ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), width = 0.2,
-                             position = dodge, na.rm = TRUE)
+    # bars: the whisker runs to the (cut) limit; caps only at ends not cut
+    if (type == "bar") {
+      p <- p + if (one) ggplot2::geom_linerange(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), colour = sty$line,
+                                                linewidth = 0.6, na.rm = TRUE) else
+        ggplot2::geom_linerange(ggplot2::aes(ymin = .data$lo, ymax = .data$hi, group = .data[[grp]]),
+                                position = dodge, colour = sty$line, linewidth = 0.6, na.rm = TRUE)
+      for (end in c("cap_lo", "cap_hi")) {
+        p <- p + if (one) ggplot2::geom_errorbar(ggplot2::aes(ymin = .data[[end]], ymax = .data[[end]]), width = 0.2,
+                                                 colour = sty$line, linewidth = 0.6, na.rm = TRUE) else
+          ggplot2::geom_errorbar(ggplot2::aes(ymin = .data[[end]], ymax = .data[[end]], group = .data[[grp]]),
+                                 width = 0.2, position = dodge, colour = sty$line, linewidth = 0.6, na.rm = TRUE)
+      }
+    } else {
+      p <- p + if (one) ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), width = 0.2,
+                                               colour = sty$line, linewidth = 0.6, na.rm = TRUE) else
+        ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), width = 0.2, linewidth = 0.6,
+                               position = dodge, na.rm = TRUE)
+    }
   }
   if (has_bar) {
     b <- bar$data
@@ -381,10 +421,10 @@ pm_plot_means <- function(means, lay, obs, type, interval, lines, jitter, bar, f
     b$ymin <- unname(low[bkey])
     b$ymax <- b$ymin + b$value
     p <- p + ggplot2::geom_errorbar(ggplot2::aes(x = .data$xb, ymin = .data$ymin, ymax = .data$ymax), data = b,
-                                    inherit.aes = FALSE, width = 0.15, linewidth = 0.8, colour = "blue",
+                                    inherit.aes = FALSE, width = 0.15, linewidth = 0.8, colour = sty$lsd,
                                     na.rm = TRUE) +
       ggplot2::geom_text(ggplot2::aes(x = .data$xb, y = .data$ymax, label = .data$label), data = b,
-                         inherit.aes = FALSE, vjust = -0.5, hjust = 0.3, size = 3, colour = "blue", na.rm = TRUE)
+                         inherit.aes = FALSE, vjust = -0.5, hjust = 0.3, size = 3, colour = sty$lsd, na.rm = TRUE)
     # room for the label above the bar (each panel's range with free scales)
     yr <- if (free) tapply(c(means$y, b$ymax), c(key, bkey), function(v) diff(range(v, na.rm = TRUE)))[bkey] else
       diff(range(c(means$y, b$ymin, b$ymax), na.rm = TRUE))
@@ -395,9 +435,10 @@ pm_plot_means <- function(means, lay, obs, type, interval, lines, jitter, bar, f
 }
 
 ## Horizontal confidence intervals, one row per mean (the "back" plot of
-## predictmeans 1.x): red means and limits, the observations as open blue
-## points.
+## predictmeans 1.x): means and limits in the estimate colour, the
+## observations as open grey points.
 pm_plot_ci <- function(means, lay, obs, jitter) {
+  sty <- pm_style_defaults
   rowvars <- setdiff(c(lay$x, lay$group), lay$panel)
   lab <- function(d) do.call(paste, c(lapply(d[rowvars], as.character), sep = ":"))
   levs <- unique(lab(means))
@@ -407,11 +448,11 @@ pm_plot_ci <- function(means, lay, obs, jitter) {
     obs$row <- factor(lab(obs), levels = rev(levs))
     p <- p + ggplot2::geom_point(ggplot2::aes(y = .data$row, x = .data$.yplot), data = obs, inherit.aes = FALSE,
                                  position = ggplot2::position_jitter(width = 0, height = jitter, seed = 1),
-                                 colour = "blue", shape = 1, alpha = 0.6)
+                                 colour = sty$points, shape = 1, alpha = pm_point_alpha(nrow(obs), sty))
   }
   p + ggplot2::geom_errorbar(ggplot2::aes(xmin = .data$lo, xmax = .data$hi), width = 0.2, orientation = "y",
-                             colour = "red", linewidth = 0.8, na.rm = TRUE) +
-    ggplot2::geom_point(ggplot2::aes(shape = .data$cells), colour = "red", size = 2) +
+                             colour = sty$line, linewidth = 0.8, na.rm = TRUE) +
+    ggplot2::geom_point(ggplot2::aes(shape = .data$cells), colour = sty$line, size = 2.2) +
     ggplot2::scale_shape_manual(values = c("all cells" = 16, "observed cells" = 1), guide = "none")
 }
 
@@ -426,6 +467,8 @@ pm_pvalue_plot <- function(object, values = FALSE) {
   }
   s <- object$settings
   vars <- unlist(strsplit(s$modelterm, ":"))
+  cl <- s$response$classes                  # class means: the class is a factor of the means (R/categorical.R)
+  if (!is.null(cl) && cl$what != "mean_class") vars <- c(vars, cl$var)
   all_levs <- do.call(paste, c(lapply(object$means[vars], as.character), sep = ":"))
   by <- if (is.null(pairs$by)) rep("all", nrow(pairs)) else pairs$by
   keep <- !is.na(by)
@@ -472,7 +515,7 @@ summary.predictmeans <- function(object, digits = 4, ...) {
   pairs <- object$pairs
   if (!is.null(pairs) && !is.null(pairs$by)) pairs <- pairs[!is.na(pairs$by), , drop = FALSE]
   # the SED and LSD summaries of the result (also there without a pairs table)
-  structure(list(table = tab, settings = s, pairs = pairs, nonestimable = sum(!means$estimable),
+  structure(list(table = tab, settings = s, pairs = pairs, nonestimable = sum(!means$estimable), probs = object$probs,
                  sed = object[["Standard Error of Differences"]], lsd = object$LSD, digits = digits),
             class = "summary.predictmeans", advice = attr(object, "advice"))
 }
@@ -483,12 +526,27 @@ print.summary.predictmeans <- function(x, ...) {
   fmt <- function(v) format(signif(v, x$digits))
   conf <- paste0((1 - s$level) * 100, "%")
   cat("Predicted means for '", s$modelterm, "' (", s$model_class, " model; df: ", s$df_method,
-      if (isTRUE(s$vcov_adjust)) ", Kenward-Roger adjusted SEs" else "",
+      if (isTRUE(s$vcov_adjust) && !identical(s$model_class, "semireg")) ", Kenward-Roger adjusted SEs" else "",
       if (!is.null(s$vcov) && !identical(s$vcov, "model")) paste0(", covariance: ", s$vcov) else "", ")\n", sep = "")
   cat("Confidence limits: ", conf, if (identical(s$df_method, "permutation"))
-    " (the model's t limits of each mean; the permutation tests are of the comparisons)", "\n\n", sep = "")
+    " (the model's t limits of each mean; the permutation tests are of the comparisons)", "\n", sep = "")
+  if (identical(s$response$scale, "latent")) {
+    cat("Scale: latent mean of ", s$response$name, " (", s$response$link, "); differences are ",
+        pm_ord_scale_text(s$response$family, s$response$link),
+        if (identical(s$model_class, "clmm")) ", within a subject (random effects at 0)",
+        "; class probabilities: mean_type = \"prob\"\n", sep = "")
+  }
+  if (!is.null(s$response$classes)) cat("Scale: ", pm_cat_scale_text(s$response$classes, s$response$name), "\n", sep = "")
+  cat("\n")
   print(x$table, row.names = FALSE, digits = x$digits)
   cat("\n")
+  if (!is.null(x$probs)) {
+    cat(if (identical(attr(x$probs, "what"), "mean_class")) "Mean class" else "Class probabilities",
+        if (isTRUE(attr(x$probs, "population_average"))) " averaged over the random effects",
+        " at each mean (delta-method SEs):\n", sep = "")
+    print(x$probs, row.names = FALSE, digits = x$digits)
+    cat("\n")
+  }
   p <- x$pairs
   if (is.null(p) && is.numeric(x$sed) && all(c("Max.SED", "Min.SED", "Aveg.SED") %in% names(x$sed))) {
     # no comparisons asked for: the summaries over all pairs of means
@@ -506,8 +564,10 @@ print.summary.predictmeans <- function(x, ...) {
   }
   if (!is.null(p) && nrow(p) > 0) {
     within <- if (!is.null(s$atvar)) paste0(" within each level of ", paste(s$atvar, collapse = " and ")) else ""
-    cat(nrow(p), " pairwise comparisons", within, ".\n", sep = "")
-    cat("SED: min ", fmt(min(p$std.error)), ", mean ", fmt(mean(p$std.error)), ", max ", fmt(max(p$std.error)), "\n", sep = "")
+    ne <- sum(is.na(p$std.error))                          # pairs of non-estimable means
+    cat(nrow(p), " pairwise comparisons", within, if (ne) paste0(" (", ne, " not estimable)"), ".\n", sep = "")
+    if (ne < nrow(p)) cat("SED: min ", fmt(min(p$std.error, na.rm = TRUE)), ", mean ", fmt(mean(p$std.error, na.rm = TRUE)),
+                          ", max ", fmt(max(p$std.error, na.rm = TRUE)), "\n", sep = "")
     # the LSDs that go with the p-values: adjusted when 'adj' has a critical value
     adj_lsd <- !is.null(p$adj.conf.high)
     lsd <- if (adj_lsd) (p$adj.conf.high - p$adj.conf.low)/2 else p$lsd
@@ -517,7 +577,7 @@ print.summary.predictmeans <- function(x, ...) {
       cat(lab, ": min ", fmt(r[1]), ", mean ", fmt(mean(lsd, na.rm = TRUE)), ", max ", fmt(r[2]),
           " (they differ: use each pair's p-value or LSD)\n", sep = "")
 
-    method <- if (identical(s$df_method, "permutation")) paste0("permutation (", s$nperm, " permutations)") else "t tests"
+    method <- if (identical(s$df_method, "permutation")) paste0("permutation (", s$nperm, " permutations)") else if (all(is.infinite(x$table$df))) "z tests" else "t tests"
     cat("p-values: ", method, ", adjusted by '", s$adjust, "'.\n", sep = "")
     if ("group" %in% names(x$table)) {
       cat("Means sharing a letter are not significantly different at the ", s$level * 100, "% level",
@@ -546,4 +606,57 @@ print.summary.predictmeans <- function(x, ...) {
   if (x$nonestimable > 0) cat(x$nonestimable, "mean(s) cannot be estimated.\n")
   pm_print_advice(x)
   invisible(x)
+}
+
+## Forest plot of the pairs table: each pair's estimate with its limits (the simultaneous ones when the pairs are
+## adjusted and have them), a line at no difference; log ratios drawn as ratios on a log axis.
+pm_pairs_plot <- function(object, scale = "auto") {
+  pairs <- object$pairs
+  if (is.null(pairs) || nrow(pairs) == 0) {
+    stop("There are no pairwise comparisons to plot (one mean, or more than 100 means without pairwise = TRUE).",
+         call. = FALSE)
+  }
+  s <- object$settings
+  rcol <- intersect(c("hazard.ratio", "time.ratio", "odds.ratio", "ratio"), names(pairs))[1]
+  if (scale == "response" && is.na(rcol)) {
+    stop("These differences have no ratio scale (no log or logit link); use scale = \"model\".", call. = FALSE)
+  }
+  ratio <- !is.na(rcol) && scale != "model"
+  # (with 'atvar' the pairs within each level; their limits are taken after this choice)
+  if (!is.null(pairs$by) && any(!is.na(pairs$by))) pairs <- pairs[!is.na(pairs$by), , drop = FALSE]
+  if (nrow(pairs) > 100) {
+    stop(nrow(pairs), " pairs are too many to draw; plot a subset (atvar = , or fewer levels), or use ",
+         "type = \"pvalue\".", call. = FALSE)
+  }
+  adj <- !identical(s$adjust, "none") && !is.null(pairs$adj.conf.low) && any(is.finite(pairs$adj.conf.low))
+  lo <- if (adj) pairs$adj.conf.low else pairs$conf.low
+  hi <- if (adj) pairs$adj.conf.high else pairs$conf.high
+  f <- if (ratio) exp else identity
+  d <- data.frame(est = f(pairs$estimate), lo = f(lo), hi = f(hi),
+                  sig = !is.na(pairs$p.adj) & pairs$p.adj < s$level,       # (settings$level: the significance level)
+                  row = paste(pairs$level1, if (ratio) "/" else "-", pairs$level2))
+  if (!is.null(pairs$by)) d$by <- pairs$by
+  d$row <- factor(d$row, levels = rev(unique(d$row)))
+  what <- if (ratio) switch(rcol, hazard.ratio = "hazard ratio", time.ratio = "time ratio",
+                            odds.ratio = "odds ratio", ratio = "ratio of the means") else "difference"
+  title <- pm_wrap_title(paste0("Pairwise ", sub("^ratio of", "ratios of", sub("(ratio|difference)$", "\\1s", what)),
+                                " for '", s$modelterm, "' with ", (1 - s$level) * 100, "% ",
+                                if (adj) paste0("simultaneous limits (", s$adjust, ")") else "confidence limits"), 14)
+  caption <- paste0("Filled points: ", if (identical(s$adjust, "none")) "p" else "adjusted p", " < ", s$level,
+                    if (!adj && !identical(s$adjust, "none")) "; the limits are not adjusted")
+  sty <- pm_style_defaults
+  p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$est, y = .data$row)) +
+    ggplot2::geom_vline(xintercept = if (ratio) 1 else 0, linetype = sty$ref_linetype, colour = sty$ref,
+                        linewidth = sty$ref_linewidth) +
+    ggplot2::geom_errorbar(ggplot2::aes(xmin = .data$lo, xmax = .data$hi), width = 0.2, orientation = "y",
+                           colour = sty$line, linewidth = 0.8, na.rm = TRUE) +
+    ggplot2::geom_point(ggplot2::aes(shape = .data$sig), colour = sty$line, size = 2.2) +
+    ggplot2::scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1), guide = "none") +
+    (if (ratio) ggplot2::scale_x_log10()) +
+    (if (!is.null(d$by)) ggplot2::facet_wrap(~ by, scales = "free_y")) +
+    ggplot2::labs(x = if (ratio) paste0(what, " (log axis)") else
+                    paste("difference,", pm_scale_label(s, "model")),
+                  y = NULL, title = title, caption = caption) +
+    pm_theme()
+  p
 }
