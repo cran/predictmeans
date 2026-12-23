@@ -16,7 +16,7 @@ se_ranef(
   conf_level = 0.95
 )
 
-\method{print}{pm_ranef}(x, n = 10, digits = 4, ...)
+\method{print}{pm_ranef}(x, n = 10, digits = getOption("predictmeans.digits", 4), ...)
 }
 \arguments{
 \item{object}{An \code{lmer}, \code{glmer}, \code{glmmTMB} (conditional model), \code{lme} or
@@ -96,5 +96,5 @@ Henderson, C. R. (1975). Best linear unbiased estimation and prediction under a 
 \code{\link{varcomp}}, \code{\link{residplot}}, \code{\link{advice}}
 }
 \author{
-Dongwen Luo, Siva Ganesh and John Koolaard
+Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 }

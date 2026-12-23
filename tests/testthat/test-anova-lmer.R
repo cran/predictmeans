@@ -66,10 +66,33 @@ test_that("a balanced nested design is balanced; an ML fit gets Satterthwaite, n
   b$B <- factor(paste0(b$A, ".", b$Bw)); b$y <- rnorm(36) + as.integer(b$A)
   mb <- suppressMessages(lme4::lmer(y ~ A/B + (1 | blk), b))
   expect_identical(as.vector(pm_design_balance(mb)), "balanced")
-  expect_equal(nrow(advice(anova(mb, type = "I"))), 0)
+  # (no advice on the type; only that blk has 4 levels, few_re_levels)
+  expect_identical(advice(anova(mb, type = "I"))$id, "few_re_levels")
   ml <- suppressMessages(lme4::lmer(y ~ A/B + (1 | blk), b, REML = FALSE))
   expect_message(a1 <- anova(ml, type = "I", advice = FALSE), "fitted by ML")
   expect_match(attr(a1, "heading"), "Satterthwaite")
   expect_message(a3 <- anova(ml, type = "III", advice = FALSE), "fitted by ML")
   expect_match(attr(a3, "heading")[1], "Satterthwaite")
+})
+
+## Outside review F11 (2026-12-10): loading predictmeans (not attaching it) changes anova() of one lmer fit for the
+## session, as documented in ?anova.lmerMod; checked in a fresh R process
+test_that("loading predictmeans registers anova.lmerMod: lme4's table before, F tests with df after", {
+  skip_on_cran()
+  skip_if(!nzchar(system.file(package = "predictmeans")), "predictmeans is not installed")
+  code <- paste("suppressMessages(library(lme4)); f <- lmer(Reaction ~ Days + (1 | Subject), sleepstudy);",
+                "a <- anova(f); invisible(loadNamespace('predictmeans')); b <- anova(f);",
+                "cat('Pr(>F)' %in% names(a), 'Pr(>F)' %in% names(b), 'Df.res' %in% names(b))")
+  ## the code goes through a file and the variable through the parent (system2's env = and -e quoting do not work
+  ## on Windows)
+  tf <- tempfile(fileext = ".R"); writeLines(code, tf)
+  old <- Sys.getenv("RENV_CONFIG_AUTOLOADER_ENABLED", unset = NA)
+  Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE")
+  on.exit({
+    if (is.na(old)) Sys.unsetenv("RENV_CONFIG_AUTOLOADER_ENABLED") else
+      Sys.setenv(RENV_CONFIG_AUTOLOADER_ENABLED = old)
+    unlink(tf)
+  }, add = TRUE)
+  out <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(tf)), stdout = TRUE, stderr = TRUE)
+  expect_true("FALSE TRUE TRUE" %in% out, info = paste(out, collapse = "\n"))
 })

@@ -66,7 +66,7 @@
 #' Fox, J. and Monette, G. (1992). Generalized collinearity diagnostics. \emph{Journal of the American Statistical
 #' Association}, 87, 178-183.
 #' @seealso \code{\link{residplot}}, \code{\link{CookD}}, \code{\link{advice}}, \code{\link{pm_boxcox}}, \code{\link{residvariogram}}
-#' @author Dongwen Luo, Siva Ganesh and John Koolaard
+#' @author Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' Oats$nitro <- factor(Oats$nitro)
@@ -103,6 +103,7 @@ pm_id_count <- function(id) if (isTRUE(id)) 3L else if (isFALSE(id) || is.null(i
 
 #' @export
 pm_check <- function(model, plot = FALSE, row = NULL, col = NULL, coords = NULL, by = NULL, data = NULL) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields (R/foreign.R)
   if (inherits(model, pm_bayes_classes)) {
     pm_bayes_cat_refuse(model, "pm_check()")
     return(pm_bayes_check(pm_bayes_wrap(model), plot))   # (R/bayes.R)
@@ -295,7 +296,7 @@ pm_check <- function(model, plot = FALSE, row = NULL, col = NULL, coords = NULL,
                                          "?anova.lmerMod."),
                       empty = paste("No type of test answers a main-effect question over all cells; Type III uses",
                                     "the cells with data. Prefer comparisons of the cell means (pm_joint(),",
-                                    "predictmeans(pairwise = TRUE)).")),
+                                    "predictmeans(adj = 'none')).")),
         info = bal != "balanced")
   }
   al <- pm_check_aliased(model)
@@ -371,7 +372,7 @@ pm_check_advice <- function(res) {
 
 ## print() of pm_check(): the rows by section, the notes, a summary line.
 #' @exportS3Method print pm_check
-print.pm_check <- function(x, ...) {
+print.pm_check <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
   if (!all(c("section", "check", "result", "p.value", "look", "status", "note") %in% names(x))) {
     return(print(as.data.frame(unclass(x), stringsAsFactors = FALSE), ...))
   }
@@ -380,7 +381,7 @@ print.pm_check <- function(x, ...) {
     cat("\nNo rows.\n")
     return(invisible(x))
   }
-  pv <- ifelse(is.na(x$p.value), "", format.pval(x$p.value, digits = 2, eps = 1e-4))
+  pv <- ifelse(is.na(x$p.value), "", format.pval(x$p.value, digits = digits, eps = 1e-4))
   w_chk <- min(max(nchar(x$check)), 42)
   w_p <- max(7, nchar(pv))
   w_res <- max(20, getOption("width") - w_chk - w_p - 9)

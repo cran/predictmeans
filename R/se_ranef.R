@@ -54,7 +54,7 @@
 #' \emph{Biometrics}, 31, 423-447.
 #' @seealso \code{\link{varcomp}}, \code{\link{residplot}}, \code{\link{advice}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' Oats$nitro <- factor(Oats$nitro)
@@ -149,10 +149,9 @@ pm_ranef_predict <- function(object, rc, out, keep, z, resp) {
     f <- rc$family
     out$response <- f$linkinv(out$prediction)
     out$response.std.error <- abs(f$mu.eta(out$prediction))*out$prediction.std.error
-    lo <- f$linkinv(out$prediction.conf.low)
-    hi <- f$linkinv(out$prediction.conf.high)
-    out$response.conf.low <- pmin(lo, hi)
-    out$response.conf.high <- pmax(lo, hi)
+    ci <- pm_back_ci(f$linkinv, out$prediction.conf.low, out$prediction.conf.high)   # (R/back-transform.R)
+    out$response.conf.low <- ci$low
+    out$response.conf.high <- ci$high
   }
   out
 }
@@ -164,16 +163,14 @@ pm_ranef_advice <- function(object, rc, out, type) {
   tab <- rc$tab[rc$tab$group %in% out$group, , drop = FALSE]
   vz <- unique(tab$group[tab$variance < 1e-8 * max(1, abs(rc$tab$variance))])
   if (length(vz)) {
-    rows$zero <- pm_advice("variance_at_zero", paste0(
-      "A variance of ", paste(vz, collapse = ", "), " is estimated as zero: its predicted effects are all 0 with SE 0, ",
-      "which does not show that the levels are equal. Check it with varcomp(test = TRUE)."), "caution")
+    rows$zero <- pm_advice("variance_at_zero", pm_zero_var_text(vz, paste(
+      "its predicted effects are all 0 with SE 0, which does not show that the levels are equal")), "caution")
   }
   nl <- vapply(split(tab$level, tab$group), function(l) length(unique(l)), 1L)
-  few <- nl[nl < 5]
+  few <- nl[nl < pm_advice_limits$min_re_levels]
   if (length(few)) {
-    rows$few <- pm_advice("few_re_levels", paste0(
-      "Few levels for ", paste0(names(few), " (", few, ")", collapse = ", "), ": its variance, and so the shrinkage ",
-      "of its predicted effects, is poorly estimated."), "note")
+    rows$few <- pm_advice("few_re_levels", pm_few_levels_text(few, "and so is the shrinkage of its predicted effects"),
+                          "note")
   }
   if (type == "conditional") {
     conf <- unique(out$group)[vapply(unique(out$group), function(g) {
@@ -193,7 +190,7 @@ pm_ranef_advice <- function(object, rc, out, type) {
 
 #' @rdname se_ranef
 #' @exportS3Method print pm_ranef
-print.pm_ranef <- function(x, n = 10, digits = 4, ...) {
+print.pm_ranef <- function(x, n = 10, digits = getOption("predictmeans.digits", 4), ...) {
   s <- attr(x, "settings")
   cat("Predicted random effects (BLUPs), ", if (s$type == "prediction") "prediction error SE" else
     "conditional SE", "; ", format(100*s$conf_level), "% ", s$limits, if (s$scale != "identity") paste0("; ", s$scale, " scale"), "\n", sep = "")

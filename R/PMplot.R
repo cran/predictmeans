@@ -30,7 +30,7 @@
 #' \code{print()}.
 #' @seealso \code{\link{predictmeans}}, \code{\link{autoplot.predictmeans}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #'   library(predictmeans)
 #'   set.seed(2013)
@@ -44,6 +44,7 @@
 #'   Oats$nitro <- factor(Oats$nitro)
 #'   fm <- lmer(yield ~ nitro*Variety+(1|Block/Variety), data=Oats)
 #'   predictout <- predictmeans(fm, "nitro:Variety", atvar="Variety", adj="BH")
+#'   summary(predictout)
 #'   PMplot(predictout$p_valueMatrix)
 #' @name PMplot
 NULL
@@ -134,7 +135,8 @@ pm_ptile_plot <- function(P, labs, level = 0.05, title = NULL, legend_title = NU
     pm_theme(base_size = basesz) +
     ggplot2::theme(panel.grid = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
                    aspect.ratio = 1,
-                   axis.text.x = if (long) ggplot2::element_text(angle = 90, hjust = 1, vjust = 0.5) else
+                   axis.text.x = if (long) ggplot2::element_text(angle = if (side > 20) 90 else 45, hjust = 1,
+                                                                 vjust = if (side > 20) 0.5 else 1) else
                      ggplot2::element_text(),
                    plot.title = ggplot2::element_text(hjust = 0.5), plot.title.position = "plot",
                    legend.background = ggplot2::element_rect(fill = "white", colour = "grey40", linewidth = 0.3))

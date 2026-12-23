@@ -2,7 +2,7 @@
 % Please edit documentation in R/covariatemeans.R
 \name{covariatemeans}
 \alias{covariatemeans}
-\title{Predicted Means of a Linear Model with Covariate Variable(s)}
+\title{Predicted Means along a Covariate (Curves)}
 \usage{
 covariatemeans(model, modelterm=NULL, covariate, as_is=FALSE, at=NULL, data=NULL,
   conf_level=0.95, trans=NULL, cov_reduce=mean, exclude=NULL,
@@ -15,10 +15,14 @@ covariatemeans(model, modelterm=NULL, covariate, as_is=FALSE, at=NULL, data=NULL
   plot=getOption("predictmeans.plot", FALSE), plot_args=list(), ...)
 }
 \arguments{
-\item{model}{A fitted model, as for \code{\link{predictmeans}} (\code{aov}, \code{lm}, \code{glm}, \code{gls}, \code{lme}, \code{lmer}, \code{glmer}, \code{glmmTMB}, \code{gam}).}
+\item{model}{A fitted model, as for \code{\link{predictmeans}}. A
+\code{\link{semireg}} fit is passed to \code{\link{semipred}} (the curves with their smooths, its result and
+class); the arguments \code{semipred()} does not have (\code{as_is}, \code{data}, \code{cov_reduce},
+\code{exclude}, \code{weights}, \code{df_method}, \code{vcov_adjust}, \code{vcov}, and \code{plot_args}
+names of \code{covariatemeans()} only, such as \code{mtitle}) stop there unless at their defaults.}
 
-\item{modelterm}{Name (in "quotes") of the factor term whose lines are predicted, e.g. "A" or "A:B",
-given exactly as it appears in the printed model.}
+\item{modelterm}{Name (in "quotes") of the factor term whose lines are predicted, e.g. "A" or "A:B" (the
+order of the factors does not matter); \code{NULL} for one line.}
 
 \item{covariate}{Name (in "quotes") of a covariate of \code{model}, or two names for surfaces (then \code{at}
 is a matrix with a column per covariate, or \code{NULL} for a grid; not with \code{contr} or \code{as_is}).}
@@ -29,7 +33,9 @@ left out of the result); the default \code{FALSE} uses the values of \code{at} f
 \item{at}{The values of \code{covariate} at which the lines are predicted (\code{covariateV} before 2.0); by
 default 50 values over the observed range. See \code{\link{Kmatrix}}.}
 
-\item{data}{The data used to fit the model; needed in some cases, e.g. when a variable is transformed in the model formula.}
+\item{data}{The data used to fit the model; needed in some cases, e.g. when a variable is transformed in the model formula.
+Without it the data are read again from the model's call or environment and checked against the fit, as in
+\code{\link{predictmeans}}.}
 
 \item{conf_level}{The confidence level of the limits, the default is 0.95 (\code{level = 0.05} before 2.0). The limits
 are for each line on its own: whether the bands of two groups overlap is not a test of their difference
@@ -38,10 +44,11 @@ are for each line on its own: whether the bands of two groups overlap is not a t
 groups at chosen covariate values with \code{\link{predictmeans}} (\code{covariate = }) and their slopes
 with \code{\link{pm_slopes}}.}
 
-\item{trans}{A function object for calculating the back transformed means, e.g. \code{trans=exp}. When it is
-not given, the inverse link of the model is used, or the inverse of a transformation of the response in the
-model formula (\code{log(y)}, \code{sqrt(y)}, ...; see \code{\link{predictmeans}}), with a message;
-\code{trans = I} keeps the model scale. The back-transformed line is the back-transformed fitted value.
+\item{trans}{Usually not needed: the inverse link of the model is used, or the exact inverse of a transformation
+of the response in the model formula (\code{log(y)}, \code{log(y + c)}, \code{sqrt(y)}, ...; see
+\code{\link{predictmeans}}), with a message. Give it only for a transformation predictmeans cannot see, or
+\code{trans = I} for no back-transformation; one that is not the inverse of the formula's transformation
+gives a warning. The back-transformed line is the back-transformed fitted value.
 (Before 2.0 half the standard error of the fitted value was added inside \code{exp()} for a log.)}
 
 \item{plot_args}{Superseded by the arguments of \code{\link{autoplot.pm_curves}}, kept for 1.x scripts: a named
@@ -86,7 +93,9 @@ band, is returned and plotted instead of the lines. See \sQuote{Comparing two li
 
 \item{contr_scale}{With \code{contr}: what is plotted. \code{"model"} (the default) is the difference on
 the scale of the model, where the test is made; for a log link or a log response it is shown as the ratio
-of the two lines and for a logit link as the odds ratio (exact: exp of the difference and of its limits).
+of the two lines and for a logit link as the odds ratio (exact: exp of the difference and of its limits),
+drawn on a log axis with the reference line at 1; the difference itself stays in the table (\code{diff},
+\code{LL}, \code{UL}).
 \code{"response"} is the difference of the back-transformed lines, in the units of the response, with a
 delta-method band; it describes the size of the difference, the test stays on the model scale.}
 
@@ -198,7 +207,7 @@ means and their ratios.
 
 \section{Bayesian fits}{
 
-For \code{brmsfit} and \code{stanreg} fits (see \code{\link{pm_draws}}) each point of a curve, and with
+For \code{brmsfit}, \code{stanreg} and \code{MCMCglmm} fits (see \code{\link{pm_draws}}) each point of a curve, and with
 \code{contr} each difference, is summarised from the posterior draws: posterior median, posterior SD and
 equal-tailed pointwise interval (with \code{band = "simultaneous"} the Besag et al. (1995) band over the covariate
 values), and the probability of direction of the differences; the back-transformation is applied to each draw.
@@ -225,5 +234,5 @@ apply; the draws are in \code{attr(, "draws")}.
 \code{\link{autoplot.pm_curves}}, \code{\link{tidy.pm_curves}}, \code{\link{advice}}, \code{\link{pm_slopes}}, \code{\link{predictmeans}}
 }
 \author{
-Dongwen Luo, Siva Ganesh and John Koolaard
+Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 }

@@ -335,6 +335,7 @@ test_that("generalized fits: SE on the link scale next to SE_mu, the limits h(et
 })
 
 test_that("CovMat of a Gamma semireg() fit is relative to sigma^2 (no double scaling)", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   set.seed(2291)
   d <- data.frame(x = runif(200), g = gl(20, 10))
@@ -373,6 +374,7 @@ test_that("ZOSull() gives a matrix for one value, and O'Sullivan predictions out
 })
 
 test_that("the unconditional correction is computed once per fit (fit$cache) and gives the same curves", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   set.seed(2291)
   d <- data.frame(x = runif(200), g = gl(20, 10))
@@ -502,6 +504,7 @@ test_that("settings and advice say what fell back: correction, Satterthwaite df 
 })
 
 test_that("predict.semireg(): semipred()'s estimates and SEs, gam() for a gaussian fit, lpmatrix, offsets", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   set.seed(2)
   d <- data.frame(x = runif(150), f = gl(3, 50, labels = c("a", "b", "c")), g = gl(15, 10), o = rnorm(150, sd = 0.2))
@@ -568,6 +571,7 @@ test_that("predict() per row, averaged over semipred()'s grid, gives semipred()'
 })
 
 test_that("predict.semireg(): the link decides the response scale; NA rows; sparse lpmatrix (block 3 review)", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   set.seed(3)
   d <- data.frame(x = runif(200), z = rnorm(200), g = gl(20, 10))
@@ -584,4 +588,51 @@ test_that("predict.semireg(): the link decides the response scale; NA rows; spar
   lp <- predict(f, data.frame(x = 0.2, z = 0), type = "lpmatrix")
   expect_s4_class(lp, "sparseMatrix")
   expect_equal(as.numeric(lp %*% attr(lp, "coef")), p$fit[[1]])
+})
+
+test_that("covariatemeans() on a semireg() fit gives semipred()'s curves (smooths included); pm_slopes() stops", {
+  skip_on_cran()
+  # (before: the fixed part only, without a word; found by the AI evaluation, dev/ai-eval, 2026-12-08)
+  set.seed(25)
+  d <- data.frame(g = factor(rep(c("G1", "G2"), each = 80)), age = round(runif(160, 0, 10), 2))
+  d$ht <- 10 + 3 * d$age + ifelse(d$g == "G2", 6 * pmax(d$age - 5, 0), 0) + rnorm(160, sd = 2)
+  f <- suppressMessages(semireg(ht ~ s(age, by = g), data = d))       # (no g main effect: added by semireg)
+  cm <- suppressMessages(covariatemeans(f, "g", covariate = "age", contr = c("G2", "G1")))
+  sp <- suppressMessages(semipred(f, "g", "age", contr = c("G2", "G1")))
+  expect_s3_class(cm, "semipred")
+  expect_equal(cm$pairs, sp$pairs)
+  expect_lt(abs(cm$pairs$estimate[1]), 3)                              # (the curves start together; was -12.5)
+  cu <- suppressMessages(covariatemeans(f, "g", covariate = "age"))
+  near0 <- cu$means[cu$means$g == "G2", ][1, ]
+  expect_lt(abs(near0$estimate - (10 + 3 * near0$age)), 3)             # (the data's curve; was -2.4)
+  expect_error(covariatemeans(f, "g", covariate = "age", vcov_adjust = FALSE), "semipred\\(\\), which has no 'vcov_adjust'")
+  # (defaults given explicitly pass; semipred()'s own arguments are not taken through '...'; the model is
+  # evaluated once: review of 2026-12-08)
+  cd <- suppressMessages(covariatemeans(f, "g", covariate = "age", vcov_adjust = TRUE, weights = "equal"))
+  expect_equal(cd$means, cu$means)
+  expect_error(covariatemeans(f, "g", covariate = "age", deriv = 1), "call semipred\\(\\) itself for 'deriv'")
+  n <- 0; getf <- function() { n <<- n + 1; f }
+  invisible(suppressMessages(covariatemeans(getf(), "g", covariate = "age")))
+  expect_identical(n, 1)
+  expect_error(pm_slopes(f, "age", "g"), "deriv = 1")
+  expect_error(pm_joint(f, "g"), "anova\\(fit\\)")             # (was an F test of the fixed part only)
+})
+
+test_that("semipred() records the covariates held fixed (settings$covariates) and pm_publish() names them", {
+  skip_on_cran()
+  set.seed(2)
+  d <- data.frame(f = gl(2, 100), x = runif(200), z = rnorm(200, 5))
+  d$y <- sin(4 * d$x) + 0.3 * d$z + rnorm(200, 0, .3)
+  fit <- semireg(y ~ f + z + s(x, bs = "os", k = 10), data = d)
+  sp <- semipred(fit, "f", "x", at = c(0.2, 0.5))
+  expect_equal(sp$settings$covariates$z, mean(d$z))
+  expect_true(any(grepl("at z = ", pm_publish(sp)$notes$text)))
+  expect_equal(semipred(fit, "f", "x", contr = c("2", "1"))$settings$covariates$z, mean(d$z))
+  expect_null(semipred(semireg(y ~ f + s(x, bs = "os", k = 10), data = d), "f", "x")$settings$covariates)
+  # smooths left out by 'sm_term' are recorded and named by pm_publish()
+  f2 <- semireg(y ~ f + s(z, bs = "os", k = 6) + s(x, bs = "os", k = 10), data = d)
+  s2 <- semipred(f2, "f", "x", sm_term = "s(x, bs = \"os\", k = 10)", at = c(0.2, 0.5))
+  expect_identical(s2$settings$sm_left_out, "s_z")
+  expect_true(any(grepl("Smooths left out of the curves ('sm_term'): s_z.", pm_publish(s2)$notes$text, fixed = TRUE)))
+  expect_null(semipred(f2, "f", "x", at = 0.2)$settings$sm_left_out)
 })

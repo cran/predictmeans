@@ -9,7 +9,8 @@ advice(x)
 \arguments{
 \item{x}{A result of \code{predictmeans()}, \code{contrastmeans()}, \code{anova()} of an \code{lmer} or
 \code{semireg} fit, \code{pm_check()}, \code{permmodels()}, \code{bootmodels()}, \code{R2_model()}, \code{residvariogram()}, \code{heritability()},
-\code{varcomp()}, \code{se_ranef()}, \code{semireg()}, \code{semipred()}, \code{covariatemeans()} or \code{pm_slopes()}.}
+\code{varcomp()}, \code{se_ranef()}, \code{semireg()}, \code{semipred()}, \code{covariatemeans()}, \code{pm_slopes()},
+\code{pm_joint()} or \code{survmeans()}.}
 }
 \value{
 A data frame with columns \code{id} (stable, listed below), \code{level} (\code{"caution"} or
@@ -21,7 +22,8 @@ caution the user may not know about: an unbalanced design, empty cells, a covari
 singular fit, an extrapolated mean, few degrees of freedom, many tests, too few permutations, and so on. Advice
 is printed at the end of the result as an "Advice:" block (\code{!} a caution: the result may mislead as it
 stands; \code{i} a note: a choice worth knowing). It is never generic, and no test is run that was not asked
-for. \code{advice()} returns it as a data frame, for code and AI assistants.
+for. \code{advice()} returns it as a data frame, for code and AI assistants. Report every caution with the
+result, in plain words and with the remedy its text gives; \code{\link{pm_publish}} puts them under the table.
 
 \code{options(predictmeans.advice = FALSE)} stops the printing; the advice is still stored.
 }
@@ -34,16 +36,19 @@ for. \code{advice()} returns it as a data frame, for code and AI assistants.
   \code{aliased_covariate} \tab predictmeans \tab a covariate is constant within a factor's levels \cr
   \code{large_se} \tab predictmeans \tab a mean's SE is over 3 times the median SE \cr
   \code{lsd_varies} \tab predictmeans \tab the average LSD judges some pair differently from its own test \cr
+  \code{ratio_model_scale} \tab predictmeans \tab \code{average = "response"}: the pairs' ratios are of the model-scale
+    means and differ from the ratios of the response means shown \cr
   \code{bias_adjust} \tab predictmeans, covariatemeans \tab back-transformed means are a typical cluster's or a median, not the mean \cr
-  \code{contrast_common_cells} \tab contrastmeans \tab contrasts are estimated on the cells their means share \cr
+  \code{contrast_common_cells} \tab contrastmeans, pm_joint \tab contrasts (tests) are estimated on the cells their means share \cr
   \code{small_df} \tab predictmeans, contrastmeans \tab degrees of freedom below 5 \cr
   \code{overdispersion_trials} \tab predictmeans, contrastmeans \tab inner-outer df count binomial trials and the Pearson test of the fit gives p < 0.2 (caution below 0.05): add an observation-level random effect or count rows \cr
   \code{many_tests_unadjusted} \tab predictmeans, contrastmeans \tab 6 or more requested tests with \code{adj = "none"} \cr
   \code{singular_fit} \tab predictmeans, contrastmeans, R2_model, semireg \tab a variance at zero or a correlation at +-1 \cr
   \code{mmrm_kr_parametrisation} \tab predictmeans, contrastmeans, covariatemeans, pm_slopes \tab the SEs use mmrm's default \code{vcov = "Kenward-Roger"}, which differs from SAS DDFM=KR; \code{"Kenward-Roger-Linear"} equals it \cr
-  \code{survival_model} \tab predictmeans, contrastmeans, covariatemeans, pm_slopes \tab a Cox model with robust SEs by cluster (population-averaged hazard ratios) or a frailty / random effect (conditional ones) \cr
+  \code{survival_model} \tab predictmeans, contrastmeans, covariatemeans, pm_slopes \tab a Cox model with robust SEs by cluster (marginal hazard ratios of the working-independence model; the sandwich gives their SEs) or a frailty / random effect (conditional ones) \cr
   \code{posterior_not_converged} \tab predictmeans, contrastmeans, varcomp (Bayesian fits) \tab the draws of the coefficients have a largest Rhat above 1.01 or a smallest bulk ESS below 400 \cr
   \code{posterior_few_draws} \tab predictmeans, contrastmeans, varcomp (Bayesian fits) \tab fewer than 1,000 posterior draws: the interval limits have a large Monte Carlo error \cr
+  \code{bayes_prob_medians} \tab predictmeans (Bayesian ordinal fits) \tab the posterior medians of a mean's class probabilities sum to more than 0.001 away from 1 \cr
   \code{foreign_basis} \tab predictmeans, contrastmeans, covariatemeans, pm_slopes \tab a model class without an adapter in predictmeans, handled through emmeans or marginaleffects (\code{?pm_coef}) \cr
   \code{gam_first_predictor} \tab predictmeans, contrastmeans, covariatemeans, pm_slopes \tab a \code{gam} family with several linear predictors (\code{gaulss}, \code{gammals}, \code{twlss}, \code{ziplss}, ...): which predictor the means are of, and their scale \cr
   \code{anova_unbalanced_typeI}, \code{_typeII}, \code{_typeIII} \tab anova \tab unbalanced data: what the type tests \cr
@@ -70,22 +75,33 @@ for. \code{advice()} returns it as a data frame, for code and AI assistants.
   \code{class_crossing} \tab predictmeans \tab cumulative curves of a non-parallel fit cross: the means that use those points are NA \cr
   \code{class_mean_outside} \tab predictmeans \tab limits of a mean class outside 1 to J (Wald limits on the class scale) \cr
   \code{few_permutations} \tab permmodels, bootmodels \tab fewer than 999 resamples and a p-value at the floor or near 0.05 \cr
+  \code{failed_resamples} \tab permmodels, bootmodels \tab 5\% or more of the refits to resampled data failed and were left out: the p-values come from the others (none at all: an error, never p = 1) \cr
   \code{r2_latent_scale} \tab R2_model \tab a non-gaussian model: R2 on the link scale \cr
   \code{variance_at_zero} \tab varcomp, se_ranef \tab a variance estimated as zero \cr
-  \code{few_re_levels} \tab varcomp, se_ranef \tab a random effect with fewer than 5 levels \cr
+  \code{few_re_levels} \tab varcomp, se_ranef, and every front end of a mixed model \tab a random effect with fewer than 5 levels \cr
   \code{variance_test_boundary} \tab varcomp \tab how to test a variance against zero (\code{test = TRUE}) \cr
   \code{ranef_conditional_fixed} \tab se_ranef \tab conditional SEs of a random term that contains a fixed factor \cr
   \code{smooth_linear} \tab semireg \tab a smooth with variance 0 (its unpenalised part only) \cr
   \code{joint_mixture} \tab anova.semireg \tab a joint test of smooth blocks by the binomial mixture with p between 0.05 and its simulated 5\% point (0.2 gaussian, 0.6 otherwise): the mixture is conservative \cr
   \code{bias_ratio} \tab predictmeans, covariatemeans, semipred \tab bias_adjust with an SD that differs between means (random slopes): the pairs' ratio is a typical cluster's, not that of the adjusted means \cr
-  \code{not_converged} \tab semireg (and predictmeans, semipred of its fits) \tab the fit failed lme4's convergence check, or glmmTMB's Hessian is not positive definite with no variance at zero; the remedy fits the engine \cr
+  \code{not_converged} \tab semireg (and predictmeans, semipred of its fits) \tab the fit failed lme4's convergence check, or glmmTMB's Hessian is not positive definite and neither a variance at zero (with a finite covariance) nor a coefficient at the boundary explains it; the remedy fits the engine \cr
+  \code{param_at_boundary} \tab every front end of a fit (predictmeans, contrastmeans, covariatemeans, pm_slopes, pm_joint, survmeans, semireg, semipred) \tab fitted values on a log, logit, probit or cloglog link at the boundary: a fitted cell with a link-scale SE over 10, or a coefficient over 10 with a degenerate SE (complete or quasi-separation in glm, glmer, glmmTMB, polr, clm, Cox, betareg, multinom, vglm, gam and semireg fits); names sparse levels (fewer than 5 responses of one kind), a sparse reference level and the smooths of separated levels. Complete separation (no maximum likelihood estimate: the rows whose linear predictor keeps moving when the fit is iterated further; agrees with detectseparation on binomial glm fits): results that use those rows have no SE, limits or p-value and show their limit, -Inf/+Inf on the link scale and the boundary (such as 0 or 1) on the response scale, or NA where its sign is not determined (two separated levels, a slope, a point outside the level's data or, with a polynomial in x, between its data values, a level a zero-inflation part can explain); the sign does not depend on the units of a covariate. Quasi-separation: the Wald numbers are kept with this caution \cr
+  \code{component_at_boundary} \tab every front end of a fit \tab a zero-inflation part or a negative binomial size at its bound (a row of its own; a caution when the fit failed, else a note): refit without it and compare, or, when the zero inflation explains a separated level, simplify \code{ziformula} \cr
+  \code{loglik_na} \tab every front end of a fit \tab the fit's logLik, AIC and BIC are NA: no comparison by AIC or likelihood-ratio test with it \cr
+  \code{vcov_not_usable} \tab every front end of a fit \tab the covariance used has no finite SE for some estimated coefficients \cr
+  \code{vcov_engine_nan} \tab semireg, semipred, predictmeans of semireg fits \tab glmmTMB's own SEs are NaN (variances at 0, and any parameters at the boundary) while the covariance predictmeans uses, given the variance estimates, is finite (reliable only for coefficients not at the boundary) \cr
+  \code{aliased_fixed} \tab every front end of a fit \tab coefficients the fit could not estimate, with the factor pairs confounded in the data \cr
   \code{inference_fallback} \tab semipred \tab the smoothing-parameter correction or Satterthwaite df were not available (what was used instead) \cr
   \code{extrapolation} \tab semipred, covariatemeans, pm_slopes \tab predictions beyond the range of the data \cr
+  \code{extrapolation_cell} \tab semipred, covariatemeans \tab curves beyond the data of their cells: their own factor level, the cells of factors in a term with the covariate that they average over, or for a surface the region of \code{semiboundary()}; at least 10\% of the points more than 10\% of the covariate's range outside \cr
+  \code{contr_overlap} \tab semipred, covariatemeans \tab the two curves of \code{contr} have data over different covariate ranges (at least 10\% of the points outside both): where both have data (stronger below 20\% overlap) \cr
+  \code{covariate_confounded} \tab semipred, covariatemeans \tab pairs of levels of a factor of the model whose ranges of the covariate overlap less than 20\% (not when the covariate is constant within levels): how many pairs, and what to do \cr
+  \code{low_df_contrast} \tab semipred, covariatemeans \tab a difference of curves with fewer than 5 df (usually levels that differ between the groups of a random effect) \cr
   \code{pointwise_regions} \tab semipred, covariatemeans \tab regions of difference read from pointwise limits \cr
   \code{smooth_other_covariate} \tab semipred \tab a smooth in the prediction does not involve \code{covariate} (adds a constant) \cr
   \code{nonestimable_slopes} \tab pm_slopes \tab the covariate is aliased with a factor: slopes NA, their differences kept \cr
   \code{slopes_equal_by_model} \tab pm_slopes \tab no covariate x term interaction: the slopes are equal by assumption \cr
-  \code{slopes_at_value} \tab pm_slopes \tab a curved term or a link: the slopes depend on \code{at} \cr
+  \code{slopes_at_value} \tab pm_slopes \tab a curved term or a link: the slopes depend on \code{at}, or are on the link scale (\code{scale = "response"} for the mean) \cr
 }
 }
 
@@ -93,6 +109,7 @@ for. \code{advice()} returns it as a data frame, for code and AI assistants.
 oats <- nlme::Oats
 oats$nitro <- factor(oats$nitro)
 fm <- lme4::lmer(log(yield) ~ nitro * Variety + (1 | Block), data = oats)
-res <- predictmeans(fm, "nitro:Variety", pairwise = TRUE)
+res <- predictmeans(fm, "nitro:Variety", adj = "none")
+summary(res)
 advice(res)
 }

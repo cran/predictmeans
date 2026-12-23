@@ -19,7 +19,8 @@ data(yates_missing)
 ym <- yates_missing
 with(ym[!is.na(ym$y), ], table(n, p, k))
 fy <- lmer(y ~ n * p * k + (1 | block), data = ym)
-pm_np <- predictmeans(fy, "n:p", pairwise = TRUE)
+pm_np <- predictmeans(fy, "n:p", adj = "none")
+summary(pm_np)
 pm_np$means[, c("n", "p", "estimate", "std.error", "df", "n")]
 pm_np$pairs[, c("level1", "level2", "estimate", "std.error", "df", "p.value")]
 
@@ -32,14 +33,16 @@ fm <- lmer(yield ~ N * Variety + (1 | Block/Variety), data = Om)
 
 ## ----warning = FALSE----------------------------------------------------------
 pm_cells <- predictmeans(fm, "N:Variety")
+summary(pm_cells)
 nrow(pm_cells$means)
 
 ## -----------------------------------------------------------------------------
 pm_n <- predictmeans(fm, "N")
+summary(pm_n)
 pm_n$means[, c("N", "over", "estimate", "std.error", "n")]
 
 ## -----------------------------------------------------------------------------
-pm_n2 <- suppressWarnings(predictmeans(fm, "N", pairwise = TRUE))
+pm_n2 <- suppressWarnings(predictmeans(fm, "N", adj = "none"))
 pm_n2$pairs[, c("level1", "level2", "over", "estimate", "std.error", "p.value")]
 
 ## -----------------------------------------------------------------------------
@@ -50,6 +53,7 @@ ggplot2::autoplot(pm_n2, interval = "comparison")
 
 ## ----warning = FALSE----------------------------------------------------------
 pm_v <- predictmeans(fm, "N:Variety", atvar = "Variety", adj = "tukey")
+summary(pm_v)
 within <- subset(pm_v$pairs, !is.na(by))
 head(within[, c("level1", "level2", "by", "estimate", "p.adj")])
 
@@ -70,12 +74,14 @@ with(spray, table(droplet, vol))
 
 ## ----warning = TRUE-----------------------------------------------------------
 fs <- lm(y ~ droplet + conc + vol, data = spray)
-pv <- predictmeans(fs, "vol", pairwise = TRUE)
+pv <- predictmeans(fs, "vol", adj = "none")
+summary(pv)
 pv$means[, c("vol", "estimate", "std.error", "n", "group")]
 
 ## -----------------------------------------------------------------------------
 fs2 <- lm(y ~ conc + droplet/vol, data = spray)
 pn <- predictmeans(fs2, "vol")
+summary(pn)
 cbind(pn$means[, c("vol", "estimate")], fallback = pv$means$estimate,
       cells = predictmeans(fs, "vol", weights = "cells")$means$estimate)
 
@@ -91,6 +97,7 @@ past$y <- as.integer(past$date) + as.integer(past$pasture)/2 + 0.5*(past$trt == 
   rnorm(nrow(past), 0, 0.3)
 fp <- lm(y ~ date/farm + date/(trt + pasture)^2, data = past)
 pp <- predictmeans(fp, "date:trt")
+summary(pp)
 
 ## -----------------------------------------------------------------------------
 fp0 <- lm(y ~ date/(trt + pasture)^2, data = past)

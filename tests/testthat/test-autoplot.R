@@ -19,8 +19,9 @@ test_that("autoplot() draws the means with one LSD bar per atvar panel", {
   w <- pm$pairs[!is.na(pm$pairs$by), ]
   lsd <- tapply((w$adj.conf.high - w$adj.conf.low)/2, w$by, mean)
   expect_equal(bl$ymax - bl$ymin, as.vector(lsd[levels(oats_fac()$Variety)]), tolerance = 1e-8)
-  expect_match(gsub("\n", " ", p$labels$title), "average LSD \\(5%, tukey\\)")
-  expect_null(p$labels$caption)                                # equal LSDs: no range note
+  expect_match(gsub("\n", " ", p$labels$caption), "average LSD \\(5%, tukey\\) of the pairs within each panel")
+  expect_no_match(gsub("\n", " ", p$labels$caption), "range")  # equal LSDs: no range note
+  expect_no_match(gsub("\n", " ", p$labels$title), "LSD")      # (the bar is said in the caption only)
   # SED bar; confidence limits on every mean; none
   sd <- pm_layer(ggplot2::autoplot(pm, interval = "sed"), "GeomErrorbar")
   expect_equal(sd$ymax - sd$ymin, rep(mean(w$std.error), 3), tolerance = 1e-8)
@@ -38,7 +39,8 @@ test_that("without atvar or pairwise: one average LSD (or SED) for all the means
   expect_equal(nrow(b), 1)
   expect_equal(b$ymax - b$ymin, pm$LSD[["Aveg.LSD"]], tolerance = 1e-4)
   set.seed(4471)
-  fu <- lm(yield ~ nitro*Variety, data = d[-sample(nrow(d), 10), ])
+  du <- d[-sample(nrow(d), 10), ]        # (stored: a call that samples gives other rows when evaluated again)
+  fu <- lm(yield ~ nitro*Variety, data = du)
   g <- ggplot2::autoplot(predictmeans(fu, "nitro:Variety"))
   expect_match(g$labels$caption, "LSDs range from")
   # many means, pairs not tabulated: the summary's average LSD
@@ -181,12 +183,26 @@ test_that("summary() describes the result", {
   out <- capture.output(print(summary(pm)))
   expect_true(any(grepl("Predicted means for 'nitro:Variety'.*Kenward-Roger", out)))
   expect_true(any(grepl("18 pairwise comparisons within each level of Variety", out)))
-  expect_true(any(grepl("^SED: min", out)))
+  expect_true(any(grepl("^SED: [0-9.]+ \\(equal for all pairs\\)", out)))      # (the 18 within-level pairs: one SED)
   expect_true(any(grepl("^LSD \\(5%, tukey\\): [0-9.]+ \\(equal for all pairs\\)", out)))
-  expect_true(any(grepl("^Comparison intervals: mean \\+/- ", out)))
+  expect_false(any(grepl("^Comparison intervals", out)))           # (letter_ci only)
   expect_true(any(grepl("adjusted by 'tukey'", out)))
   expect_true(any(grepl("Means sharing a letter", out)))
   perm <- suppressWarnings(permmodels(fm, method = "raw", nperm = 9, ncore = 1, seed = 1))
   pp <- predictmeans(fm, "nitro", permlist = perm, plot = FALSE, ncore = 1)
   expect_true(any(grepl("permutation \\(9 permutations\\)", capture.output(print(summary(pp))))))
+})
+
+test_that("autoplot() stops on a misspelled or unknown argument, naming the closest one", {
+  fm <- lm(yield ~ Variety + Block, data = Oats)
+  pm <- predictmeans(fm, "Variety", adj = "BH")
+  expect_error(ggplot2::autoplot(pm, typr = "pairs"), "unknown argument 'typr'; did you mean 'type'?", fixed = TRUE)
+  expect_error(plot(pm, typr = "pairs"), "did you mean 'type'?", fixed = TRUE)
+  expect_error(ggplot2::autoplot(pm, intervals = "sed"), "did you mean 'interval'?", fixed = TRUE)
+  expect_error(ggplot2::autoplot(pm, colour = "red"), "unknown argument 'colour'\nThe arguments of this plot: type,")
+  expect_s3_class(ggplot2::autoplot(pm, type = "pvalue"), "ggplot")
+  cm <- covariatemeans(lm(yield ~ nitro * Variety, data = Oats), "Variety", covariate = "nitro")
+  expect_error(ggplot2::autoplot(cm, grop = "Variety"), "did you mean 'group'?", fixed = TRUE)
+  ct <- contrastmeans(fm, "Variety", ctrmatrix = rbind(c(1, -1, 0)))
+  expect_error(ggplot2::autoplot(ct, scael = "model"), "did you mean 'scale'?", fixed = TRUE)
 })

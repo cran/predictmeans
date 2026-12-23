@@ -45,14 +45,15 @@ test_that("the transformation of the response in the formula is found, with its 
 test_that("predictmeans() back-transforms a transformed response by default; trans = I keeps the model scale", {
   O <- bt_oats()
   m <- lm(log(yield) ~ Block + nitro, data = O)
-  expect_message(r <- predictmeans(m, "nitro", pairwise = TRUE), "The response is log\\(yield\\)")
+  expect_message(r <- predictmeans(m, "nitro", adj = "none"), "The response is log\\(yield\\)")
   expect_equal(r$means$response, exp(r$means$estimate))
   expect_true("Bk_Mean" %in% names(r$mean_table$Table))
   expect_true("ratio" %in% names(r$pairs))                              # differences of logs as ratios
-  expect_identical(r$settings$back_transform$estimate, "median of the original scale (bias_adjust = TRUE gives the mean)")
+  expect_identical(r$settings$back_transform$estimate,
+                   "median of yield for one observation (also the geometric mean); bias_adjust = TRUE gives the mean")
   expect_match(r$settings$back_transform$by, "inverse of log\\(yield\\)")
   # the same as giving trans
-  r2 <- predictmeans(m, "nitro", pairwise = TRUE, trans = exp)
+  r2 <- predictmeans(m, "nitro", adj = "none", trans = exp)
   expect_equal(r$means, r2$means)
   expect_silent(r0 <- predictmeans(m, "nitro", trans = I))
   expect_null(r0$means$response)
@@ -112,7 +113,10 @@ test_that("bias_adjust gives the mean of the back-transformed response: exact fo
 test_that("summary() says what the back-transformed means are", {
   O <- bt_oats()
   out <- function(m, ...) capture.output(print(summary(suppressMessages(predictmeans(m, "nitro", ...)))))
-  expect_true(any(grepl("'response' is the median of the original scale", out(lm(log(yield) ~ Block + nitro, data = O)))))
+  o <- out(lm(log(yield) ~ Block + nitro, data = O))
+  expect_true(any(grepl("'response' is the median of yield for one observation (also the geometric mean)", o, fixed = TRUE)))
+  # the median is that of a cell; the means over Block average the cells on the log scale (said in one line)
+  expect_true(any(grepl("Over Block: the cells are averaged on the log(yield) scale, then back-transformed", o, fixed = TRUE)))
   O$cnt <- round(O$yield/10)
   expect_true(any(grepl("the inverse link: 'response' is the mean\\.", out(glm(cnt ~ Block + nitro, poisson, data = O)))))
   gm <- suppressMessages(lme4::glmer(cnt ~ nitro + (1 | Block), poisson, data = O))
@@ -167,6 +171,7 @@ test_that("covariatemeans(contr = ): the difference between two lines with its o
 })
 
 test_that("covariatemeans(contr = ) for GLMs and GLMMs: both scales equal emmeans; no aov with Error()", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   skip_if_not_installed("emmeans")
   set.seed(1)
@@ -269,7 +274,7 @@ test_that("covariatemeans(contr = ): simultaneous band, joint test and the range
   O <- as.data.frame(nlme::Oats)
   fm <- lm(yield ~ Block + nitro*Variety, data = O)
   ro <- covariatemeans(fm, "Variety", covariate = "nitro", contr = c(1, 3), band = "simultaneous")
-  expect_output(print(ro), "simultaneous band include no difference")
+  expect_output(print(ro), "simultaneous band include 0 \\(no difference\\)")
   expect_gt(ro$test[["p.value"]], 0.05)
   expect_equal(nrow(ro$significant), 0)
   expect_equal(anova(lm(yield ~ Block + nitro + I(Variety == "Marvellous") + I(Variety == "Marvellous"):nitro, O), fm)$F[2],
@@ -418,4 +423,183 @@ test_that("bias_adjust: the exact mean is found for any SD and stays a probabili
   r <- semipred(fb, covariate = "x", at = c(.2, .5, .8), bias_adjust = TRUE, sigma = 5, unconditional = FALSE)
   expect_equal(r$means$response, ref(stats::plogis, r$means$estimate, 5), tolerance = 1e-8)
   expect_true(all(r$means$response > 0 & r$means$response < 1))
+})
+
+## Outside review of 2026-12-10, F04: the transformation is known by what it is, its limits are the image of
+## the model-scale interval (clipped to the domain, ordered, none through a pole), the same in every table.
+test_that("sqrt(y) with means at the fixed point 1 is still back-transformed, with bias_adjust", {
+  d <- data.frame(group = factor(rep(c("a", "b"), each = 4)), y = rep(c(0.25, 2.25), 4))
+  m <- lm(sqrt(y) ~ group, data = d)
+  pm <- suppressMessages(predictmeans(m, "group", bias_adjust = TRUE))
+  expect_equal(pm$means$response, rep(1 + sigma(m)^2, 2), tolerance = 1e-10)       # E (eta + e)^2
+  expect_equal(pm$means$response.conf.low, pm$means$conf.low^2 + sigma(m)^2, tolerance = 1e-10)
+  expect_true("Bk_Mean" %in% names(pm$mean_table))                                  # (the legacy table too)
+})
+
+test_that("a sqrt-scale interval through 0 is clipped at 0 before squaring", {
+  d <- data.frame(group = factor(rep(c("a", "b"), each = 2)), y = rep(c(0.01, 4), 2))
+  pm <- suppressMessages(predictmeans(lm(sqrt(y) ~ group, data = d), "group"))
+  mm <- pm$means
+  expect_true(all(mm$conf.low < 0))
+  expect_equal(mm$response.conf.low, c(0, 0))
+  expect_equal(mm$response.conf.high, mm$conf.high^2, tolerance = 1e-10)
+  expect_true(all(mm$response >= mm$response.conf.low & mm$response <= mm$response.conf.high))
+  bk <- pm$mean_table[, grep("^Bk_", names(pm$mean_table))]
+  expect_equal(unname(bk[, 2]), round(mm$response.conf.low, 4))
+  expect_equal(unname(bk[, 3]), round(mm$response.conf.high, 4))
+})
+
+test_that("1/y: the legacy table and $means give the same ordered limits; none through the pole", {
+  d <- data.frame(group = factor(rep(c("a", "b"), each = 4)), y = 1/c(1.8, 1.9, 2.1, 2.2, 2.8, 2.9, 3.1, 3.2))
+  pm <- suppressMessages(predictmeans(lm(I(1/y) ~ group, data = d), "group"))
+  bk <- pm$mean_table[, grep("^Bk_", names(pm$mean_table))]
+  expect_true(all(bk[, 2] <= bk[, 3]))
+  expect_equal(unname(bk[, 2]), round(pm$means$response.conf.low, 4))
+  expect_equal(unname(bk[, 3]), round(pm$means$response.conf.high, 4))
+  # an interval of 1/y through 0: the response-scale set is not an interval
+  d2 <- data.frame(group = factor(rep(c("a", "b"), each = 4)), y = c(-1, 2, -0.5, 4, 1, 1.2, 0.9, 1.1))
+  suppressMessages(expect_message(pm2 <- predictmeans(lm(I(1/y) ~ group, data = d2), "group"),
+                                  "not monotone over their interval"))
+  i <- pm2$means$conf.low < 0 & pm2$means$conf.high > 0
+  expect_true(any(i))
+  expect_true(all(is.na(pm2$means$response.conf.low[i])))
+  expect_true(all(!is.na(pm2$means$response.conf.low[!i])))
+})
+
+test_that("pm_back_ci(): ordered, clipped to the domain, NA through a pole or around a turning point", {
+  sq <- pm_parse_trans(quote(sqrt(y)))
+  expect_equal(pm_back_ci(sq, c(-1, 1), c(2, 3)), list(low = c(0, 1), high = c(4, 9)))
+  rc <- pm_parse_trans(quote(1/y))
+  expect_equal(pm_back_ci(rc, 2, 4), list(low = 0.25, high = 0.5))
+  expect_message(r <- pm_back_ci(rc, -1, 4), "monotone")
+  expect_true(is.na(r$low) && is.na(r$high))
+  # a user's trans that turns inside the interval: the estimate is outside h of the limits
+  expect_message(r <- pm_back_ci(function(x) x^2, -2, 3, est = 0), "monotone")
+  expect_true(is.na(r$low))
+  # y^0.5 is sqrt(y): the same inverse and limits
+  p5 <- pm_parse_trans(quote(y^0.5))
+  expect_equal(pm_back_ci(p5, c(-1, 1), c(2, 3)), pm_back_ci(sq, c(-1, 1), c(2, 3)))
+})
+
+test_that("covariatemeans(): sqrt-scale limits of a line through 0 are clipped the same way", {
+  set.seed(4)
+  d <- data.frame(x = rep(1:8, 2), g = factor(rep(c("a", "b"), each = 8)))
+  d$y <- pmax(2 - 0.25*d$x + rnorm(16, sd = 0.3), 0)^2
+  cm <- suppressMessages(covariatemeans(lm(sqrt(y) ~ g + x, data = d), "g", covariate = "x", plot = FALSE))
+  cd <- as.data.frame(cm)
+  i <- cd$conf.low < 0
+  expect_true(any(i))
+  expect_equal(cd$response.conf.low[i], rep(0, sum(i)))
+  expect_true(all(cd$response.conf.low <= cd$response & cd$response <= cd$response.conf.high))
+})
+
+## Rule 1 review 2026-12-10: one rule for the response scale in every route and for every spelling of a model
+test_that("odd powers, Box-Cox with an integer 1/lambda, link domains and intervals outside the domain", {
+  q <- function(e) suppressWarnings(suppressMessages(e))
+  set.seed(1)
+  # y^-1 and 1/y are the same model, also with a negative group (no crash on infinite limits)
+  d <- data.frame(A = factor(rep(c("a", "b"), each = 6)), y = c(rnorm(6, -2, 0.2), rnorm(6, 3, 0.3)))
+  r1 <- q(predictmeans(lm(I(y^-1) ~ A, d), "A"))$means
+  r2 <- q(predictmeans(lm(I(1/y) ~ A, d), "A"))$means
+  cols <- c("response", "response.conf.low", "response.conf.high")
+  expect_equal(r1[cols], r2[cols], tolerance = 1e-10)
+  expect_true(r1$response[1] < 0)
+  # an interval wholly outside the domain has no response-scale limits (Box-Cox lambda = -1: values below 1)
+  bc <- pm_parse_trans(quote(pm_boxcox(y, -1)))
+  expect_equal(q(pm_back_ci(bc, 1.5, 2)), list(low = NA_real_, high = NA_real_))
+  expect_equal(q(pm_back_ci(function(x) x^2, 1, 2, est = Inf)), list(low = NA_real_, high = NA_real_))
+  # Box-Cox 0.5 with bias_adjust = sqrt(y) with bias_adjust (the same model)
+  d4 <- data.frame(A = factor(rep(c("a", "b"), each = 6)), y = c(abs(rnorm(6, 0.3, 0.3)) + 0.01, rnorm(6, 3, 0.4)^2))
+  p1 <- q(predictmeans(lm(pm_boxcox(y, 0.5) ~ A, d4), "A", bias_adjust = TRUE))$means
+  p2 <- q(predictmeans(lm(sqrt(y) ~ A, d4), "A", bias_adjust = TRUE))$means
+  expect_equal(p1[cols], p2[cols], tolerance = 1e-8)
+  # a sqrt link: a lower limit below 0 is 0 on the response scale (the exact image), as for sqrt(y)
+  d3 <- data.frame(A = factor(rep(c("a", "b"), each = 8)), y = c(0, 0, 0, 0.01, 0, 0, 0.02, 0, rpois(8, 5)))
+  g <- glm(y ~ A, quasi(link = "sqrt", variance = "mu"), d3, start = c(0.5, 1))
+  m <- q(predictmeans(g, "A"))$means
+  expect_true(m$conf.low[1] < 0)
+  expect_equal(m$response.conf.low[1], 0)
+  # a curve outside the domain: no SE and no limits (as predictmeans())
+  d5 <- data.frame(x = seq(0, 3, length = 20))
+  d5$y <- (d5$x + rnorm(20, 0, 0.1))^2
+  cm <- q(covariatemeans(lm(sqrt(y) ~ x, d5), covariate = "x", at = list(x = c(-0.5, 1)), plot = FALSE))$means
+  expect_equal(cm$response[1], 0)
+  expect_true(is.na(cm$response.std.error[1]) && is.na(cm$response.conf.low[1]))
+  expect_false(is.na(cm$response.std.error[2]))
+})
+
+test_that("mean_table follows bias_adjust; semireg means use the domain of the transformation", {
+  q <- function(e) suppressWarnings(suppressMessages(e))
+  set.seed(1)
+  d <- data.frame(A = factor(rep(c("a", "b", "c"), each = 6)), x = runif(18))
+  d$y <- rnorm(18, rep(c(0.5, 2, 3), each = 6), 0.4)^2
+  p <- q(predictmeans(lm(sqrt(y) ~ A, d), "A", bias_adjust = TRUE))
+  expect_equal(p$mean_table$Bk_Mean, round(p$means$response, 4))
+  expect_equal(p$mean_table[["Bk_LL(95%)"]], round(p$means$response.conf.low, 4))
+  pc <- q(predictmeans(lm(sqrt(y) ~ A, d), "A", bias_adjust = TRUE, adj = "tukey", letter_ci = TRUE))
+  expect_equal(pc$mean_table$Table$Bk_Mean, round(pc$means$response, 4))
+  expect_true(all(is.na(pc$mean_table$Table[["Bk_LL(84.7%)"]])))      # (comparison intervals: model scale only)
+  skip_on_cran()
+  set.seed(1)
+  d <- data.frame(A = factor(rep(c("a", "b", "c"), each = 6)), x = runif(18))
+  d$y <- c(abs(rnorm(6, 0.1, 0.3)) + 0.001, rnorm(12, 4, 1)^2)
+  s <- q(predictmeans(semireg(sqrt(y) ~ A + s(x, bs = "os"), data = d), "A"))$means
+  expect_true(s$conf.low[1] < 0)
+  expect_equal(s$response.conf.low[1], 0)
+})
+
+test_that("the back-transformation note says what the median is: geometric mean for a log, averaged cells, taylor", {
+  O <- bt_oats()
+  lab <- function(m, term = "nitro", ...) suppressMessages(predictmeans(m, term, ...))$settings$back_transform
+  b <- lab(lm(sqrt(yield) ~ nitro, data = O))
+  expect_identical(b$estimate, "median of yield for one observation; bias_adjust = TRUE gives the mean")
+  expect_null(b$note)
+  expect_identical(lab(lm(I((yield + 1)^0.5) ~ nitro, data = O))$estimate, b$estimate)
+  expect_identical(lab(lm(log10(yield) ~ nitro, data = O))$estimate,
+                   "median of yield for one observation (also the geometric mean); bias_adjust = TRUE gives the mean")
+  expect_false(grepl("geometric", lab(lm(log(yield + 1) ~ nitro, data = O))$estimate))   # (exp(m) - 1: not one)
+  expect_identical(lab(lm(log(yield) ~ nitro, data = O), bias_adjust = TRUE)$estimate, "mean (bias adjusted)")
+  expect_match(lab(lm(log(yield) ~ nitro, data = O), bias_adjust = "taylor")$estimate, "^approximate mean")
+  fm <- lm(log(yield) ~ Variety * nitro, data = O)
+  expect_identical(lab(fm, "Variety")$note, paste0("Over nitro: the cells are averaged on the log(yield) scale, then ",
+                                                   "back-transformed (average = \"response\" averages the back-transformed cells)."))
+  expect_identical(lab(fm, "Variety", average = "response")$note, "Over nitro: the back-transformed cells are averaged.")
+  expect_null(lab(fm, "Variety:nitro")$note)
+})
+
+test_that("a 'trans' that is not the inverse of the formula's transformation warns, and is used", {
+  set.seed(1)
+  d <- data.frame(g = gl(2, 20), x = runif(40))
+  d$y <- exp(1 + (d$g == "2") + d$x + rnorm(40, sd = 0.5))
+  f <- lm(log(y + 2) ~ g + x, d)
+  expect_warning(r <- suppressMessages(predictmeans(f, "g", trans = exp)),
+                 "'trans' is not the inverse of log(y + 2)", fixed = TRUE)
+  expect_equal(r$means$response, exp(r$means$estimate))                      # used as given
+  r0 <- suppressMessages(predictmeans(f, "g"))                               # found: exp(x) - 2
+  expect_equal(r0$means$response, exp(r0$means$estimate) - 2)
+  expect_no_warning(suppressMessages(predictmeans(f, "g", trans = function(x) exp(x) - 2)))
+  expect_no_warning(predictmeans(f, "g", trans = I))
+  expect_warning(suppressMessages(covariatemeans(f, "g", covariate = "x", trans = exp)), "is not the inverse of log")
+  expect_message(predictmeans(f, "g"), "(trans = I: no back-transformation)", fixed = TRUE)
+  gm <- glm(round(y) ~ g, poisson, d)
+  expect_no_warning(suppressMessages(predictmeans(gm, "g", trans = exp)))   # a link: 'trans' replaces it (message)
+})
+
+test_that("labels follow what is used: a contradicting 'trans', a pole, a clipped inverse, gam random smooths", {
+  data(npk, package = "datasets")
+  fa <- lm(log(yield) ~ N * P, npk)
+  p <- suppressWarnings(suppressMessages(predictmeans(fa, "N", trans = sqrt)))
+  expect_match(p$settings$back_transform$estimate, "not the inverse of log(yield), so not a median", fixed = TRUE)
+  set.seed(1)
+  d <- data.frame(g = gl(2, 30))
+  d$y <- 1 / (0.33 + rnorm(60, sd = 0.5))
+  r <- suppressMessages(predictmeans(lm(1 / y ~ g, d), "g"))
+  expect_match(r$settings$back_transform$estimate, "while 1/y keeps one sign", fixed = TRUE)
+  set.seed(2)
+  d2 <- data.frame(g = gl(2, 30), x = runif(60))
+  d2$y <- (0.2 + d2$x - 0.6 * (d2$g == "2") + rnorm(60, sd = 0.1))^2
+  f2 <- lm(sqrt(y) ~ g + x, d2)
+  expect_no_warning(suppressMessages(predictmeans(f2, "g", trans = function(x) pmax(x, 0)^2)))
+  g <- mgcv::gam(log(yield) ~ N + s(block, bs = "re"), data = npk)
+  expect_null(suppressMessages(predictmeans(g, "N"))$settings$back_transform$note)   # block is random: no "Over"
 })

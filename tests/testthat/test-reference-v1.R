@@ -1,9 +1,13 @@
 test_that("results match predictmeans 1.1.1 for everything 1.1.1 supported", {
   skip_on_cran()
   skip_if_not_installed("HRW")
+  skip_if_not_installed("glmmTMB")      # (reference_cases() fits glmmTMB models)
   ref <- readRDS(test_path("_data", "reference-v1.1.1.rds"))
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off(), add = TRUE)
+  # (1.1.1's letters are uppercase; lowercase is the default since 2.0.1)
+  op <- options(predictmeans.letters = "upper")
+  on.exit(options(op), add = TRUE)
   new <- reference_cases()
   expect_setequal(names(new), names(ref))
   # Cases where 1.1.1 itself stopped with an error have nothing to reproduce;
@@ -27,8 +31,8 @@ test_that("results match predictmeans 1.1.1 for everything 1.1.1 supported", {
   # other parts (estimates, SEs, ANOVA tables) are still compared.
   rewhitened <- c("perm_lmer", "perm_lmer_III")
   strip_perm <- function(x) {
-    # (since 2.0 the result also has the notes print() shows under its tables)
-    x <- x[setdiff(names(x), c("permlist", "notes"))]
+    # (since 2.0 the result also has the notes print() shows under its tables, and the permuted statistics 'dist')
+    x <- x[setdiff(names(x), c("permlist", "notes", "dist"))]
     lapply(x, function(tab) tab[, setdiff(colnames(tab), "Perm_p_value"), drop = FALSE])
   }
   # Since 2.0 contrastmeans() tables also have confidence limits; the 1.1.1
@@ -83,6 +87,10 @@ test_that("results match predictmeans 1.1.1 for everything 1.1.1 supported", {
       if (is.list(a$p_valueMatrix) && is.null(names(b$p_valueMatrix))) names(a$p_valueMatrix) <- NULL
       attr(a$LSD, "equal") <- NULL
       if (!is.null(attr(a$LSD, "Within levels of atvar"))) a$LSD <- b$LSD
+      # since 2.0.1 the LSDs are those of the pairs, each with its own df (Kenward-Roger, Satterthwaite;
+      # test-atvar.R): 1.1.1 used one df for all the pairs
+      if (length(attr(a$LSD, "Degree of freedom")) > 1) a$LSD <- b$LSD
+      if (!is.null(attr(b$LSD, "Degree of freedom"))) attr(b$LSD, "Degree of freedom") <- unname(attr(b$LSD, "Degree of freedom"))
     }
     if (nm == "perm_pm_lmer") {
       for (x in c("a", "b")) {
@@ -108,6 +116,8 @@ test_that("results match predictmeans 1.1.1 for everything 1.1.1 supported", {
       a$df <- NULL
     }
     if (nm %in% vc_cases) { a <- vc_core(a); b <- vc_core(b) }
+    # (since 2.0.2 permlmer() keeps its permuted statistics for autoplot(): class pm_permlmer, attr perm_dist)
+    if (inherits(a, "pm_permlmer")) { class(a) <- setdiff(class(a), "pm_permlmer"); attr(a, "perm_dist") <- NULL }
     if (nm %in% type3) {
       a$ANOVA <- a$ANOVA[grepl(":", rownames(a$ANOVA)), , drop = FALSE]
       b$ANOVA <- b$ANOVA[grepl(":", rownames(b$ANOVA)), , drop = FALSE]

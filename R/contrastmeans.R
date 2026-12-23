@@ -1,25 +1,28 @@
-#' Linear Contrast Tests for a Linear Model
+#' Tests of Contrasts among Predicted Means
 #'
 #' @description
-#' t tests (or permutation t tests) of given contrasts among the predicted means of a model term, for the
-#'   models of \code{\link{predictmeans}} (\code{aov}, \code{lm}, \code{glm}, \code{gls}, \code{lme}, \code{lmer},
-#'   \code{glmer}, \code{glmmTMB}, \code{gam}).
+#' t tests (or permutation t tests) of given contrasts among the predicted means of a model term, with
+#'   adjusted p-values, simultaneous limits and an optional joint test, for the models of \code{\link{predictmeans}}.
+#'   Write contrasts by the names of the means with \code{\link{specify_contrast}}, or take a standard family
+#'   (comparisons with a control, polynomial trends, ...) from \code{\link{contrast_family}}.
 #' @usage
 #' contrastmeans(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none", permlist,
 #'               vcov_adjust=TRUE,
 #'               weights=c("equal", "proportional", "outer", "cells", "flat"),
 #'               df_method=c("auto", "Kenward-Roger", "Satterthwaite", "containment",
 #'       "between-within", "KR-expected", "KR-average", "inner-outer", "residual"),
-#'               joint=FALSE, conf_level=0.95, vcov=NULL, equivalence=NULL, ...)
+#'               joint=FALSE, conf_level=0.95, vcov=NULL, equivalence=NULL,
+#'               mean_type=NULL, ...)
 #' @param model A fitted model, as for \code{\link{predictmeans}}.
-#' @param modelterm Name (in "quotes") for indicating which factor term's contrast to be calculated. 
-#'   The \code{modelterm} must be given exactly as it appears in the printed model, e.g. "A" or "A:B".
+#' @param modelterm Name (in "quotes") of the model term whose means the contrasts compare, e.g. "A" or
+#'   "A:B" (the order of the factors does not matter).
 #' @param ctrmatrix A specified contrast matrix. If it is missing, an edit window asks for it (interactive sessions only). The columns can be named by level (e.g. from \code{\link{specify_contrast}}); levels that are not given get zero weight.
-#' @param ctrnames Names of the specified contrasts, e.g. c("A vs D", "C vs B", ...)
-#' @param adj Name (in "quote") for indicating a method for adjusting p-values of pairwise comparisons. 
-#'   The choices are "none", "holm", "hochberg", "hommel", "bonferroni", "BH", "BY", "fdr", "sidak", "scheffe",
+#' @param ctrnames Names of the contrasts, e.g. \code{c("A vs D", "C vs B")}; by default the row names of
+#'   \code{ctrmatrix}.
+#' @param adj The method for adjusting the p-values of the contrasts (within the set given). The choices are "none", "holm", "hochberg", "hommel", "bonferroni", "BH", "BY", "fdr", "sidak", "scheffe",
 #'   "mvt" and "westfall", in any letter case. "sidak", "scheffe" (rank of \code{ctrmatrix}) and "mvt" (single-step multivariate t, the exact counterpart of SAS
-#'   \code{ADJUST=SIMULATE}; needs package \pkg{mvtnorm}) are as in \pkg{emmeans}. With \code{permlist}, "mvt" gives the
+#'   \code{ADJUST=SIMULATE}; needs package \pkg{mvtnorm}) are as in \pkg{emmeans}; "tukey" applies to all pairs only:
+#'   use "mvt", which equals it there. With \code{permlist}, "mvt" gives the
 #'   single-step and "westfall" the step-down max-|t| adjustment of the permutation p-values (Westfall and Young,
 #'   1993); "westfall" needs \code{permlist}, and "scheffe" is not available with it.
 #'   The default method is "none".
@@ -53,7 +56,8 @@
 #'   estimate +- c SE, with c the critical value of the permutation test (the k-th largest permuted |t|,
 #'   k = floor((1 - conf_level) (nperm + 1))). With \code{adj} "bonferroni", "sidak", "scheffe" or "mvt" (with \code{permlist}:
 #'   "bonferroni", "sidak", "mvt" or "westfall", from the largest permuted |t| of the contrasts) the table also has
-#'   \code{adj.lower.CL} and \code{adj.upper.CL}: simultaneous limits that exclude 0 exactly when the adjusted
+#'   \code{adj.conf.low} and \code{adj.conf.high} (\code{adj.lower.CL}, \code{adj.upper.CL} in the 1.x table):
+#'   simultaneous limits that exclude 0 exactly when the adjusted
 #'   p-value is below \code{1 - conf_level}, as \pkg{emmeans}' \code{confint()} and SAS \code{AdjLower}/\code{AdjUpper}. The
 #'   step-down and false discovery rate methods have none.
 #' @param vcov Optional covariance of the coefficients to use instead of the model's. For \code{lm}, \code{aov}
@@ -68,9 +72,12 @@
 #' @param equivalence Optional equivalence margins for equivalence tests (two one-sided t tests, TOST) of the
 #'   contrasts: a positive number \eqn{d} (equivalence region \eqn{-d} to \eqn{d}) or \code{c(lower, upper)}, on the
 #'   scale of the comparisons (the link scale for GLMs: e.g. log ratios). The TOST p-value is the larger of the two
-#'   one-sided p-values; below \code{1 - conf_level}, the difference lies within the margins (as emmeans'
-#'   \code{test(..., side = "equivalence")}). Not adjusted for multiplicity; with a \code{permlist} it is t-based
-#'   (normal-based in \code{contrastmeans}).
+#'   one-sided p-values; below \code{1 - conf_level}, the contrast lies within the margins (as emmeans'
+#'   \code{test(..., side = "equivalence")}). Not adjusted for multiplicity; with a \code{permlist} it is
+#'   normal-based.
+#' @param mean_type For an mgcv gam with several linear predictors (\code{gaulss}, \code{multinom}, ...): \code{"lp2"},
+#'   \code{"lp3"}, ... compares the means of that predictor, on its own scale (as in \code{\link{predictmeans}});
+#'   \code{NULL} (the default) the first.
 #' @param ... Not used: arguments removed in 2.0 (\code{Df}, \code{level}) stop with their 2.0 spelling.
 #' @return
 #' An object of class \code{"contrastmeans"}, a list. \code{print()} shows the contrasts, \code{tidy()} and
@@ -79,8 +86,8 @@
 #' \item{The t tests of the specified contrasts}{A table (rounded to 4 decimals) of the t tests of the contrasts,
 #'   with the adjusted p-value in \code{Pr(>|t|)}.}
 #' \item{K}{A contrast matrix.}
-#' \item{Joint F test of the contrasts}{With \code{joint = TRUE}: \code{df1}, \code{df2}, \code{F.ratio} and
-#'   \code{p.value} of the joint test (and \code{Perm_p_value} with \code{permlist}).}
+#' \item{Joint F test of the contrasts}{With \code{joint = TRUE}: \code{df1}, \code{df2}, \code{statistic}
+#'   (the F ratio) and \code{p.value} of the joint test (and \code{Perm_p_value} with \code{permlist}).}
 #' and then the tables in the layout of \code{\link{predictmeans}}, unrounded:
 #' \item{contrasts}{One row per contrast: \code{contrast} (its name), \code{over} (contrasts of means over empty
 #'   cells: the cells used), \code{estimate}, \code{std.error}, \code{df}, \code{statistic} (t),
@@ -88,16 +95,17 @@
 #'   \code{adj}), \code{p.equiv} (with \code{equivalence}), \code{conf.low}, \code{conf.high},
 #'   \code{adj.conf.low}, \code{adj.conf.high} (simultaneous, with the adjustments that have them),
 #'   \code{p.method}, and for a log or logit scale (link, or a log response) \code{ratio} or
-#'   \code{odds.ratio} with its limits when the weights of every contrast sum to zero.}
+#'   \code{odds.ratio} (Cox: \code{hazard.ratio}, survreg: \code{time.ratio}) with its SE (delta method) and its
+#'   limits (simultaneous ones too) when the weights of every contrast sum to zero.}
 #' \item{joint}{With \code{joint = TRUE}: the joint test, unrounded.}
 #' \item{settings}{\code{modelterm}, \code{level} (significance level, \code{1 - conf_level}), \code{adjust}, \code{df_method}, \code{vcov_adjust}, \code{vcov},
 #'   \code{equivalence}, \code{nperm}, \code{model_class}, \code{version}.}
 #' @references
-#' Torsten Hothorn, Frank Bretz and Peter Westfall (2008),
-#'     \emph{Simultaneous Inference in General Parametric Models. Biometrical}, Journal 50(3), 346--363.
+#' Hothorn, T., Bretz, F. and Westfall, P. (2008), \emph{Simultaneous inference in general parametric models},
+#'   Biometrical Journal, 50(3), 346--363.
 #' @seealso \code{\link{specify_contrast}}, \code{\link{contrast_family}}, \code{\link{pm_joint}}, \code{\link{predictmeans}}, \code{\link{tidy.predictmeans}}, \code{\link{advice}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' Oats$nitro <- factor(Oats$nitro)
@@ -121,15 +129,17 @@ NULL
 #' @export
 contrastmeans <- function(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none", permlist, vcov_adjust=TRUE,
                           weights=c("equal", "proportional", "outer", "cells", "flat"),
-                          df_method=c("auto", "Kenward-Roger", "Satterthwaite", "containment", "between-within", "KR-expected", "KR-average", "inner-outer", "residual"), joint=FALSE,
-                          conf_level=0.95, vcov=NULL, equivalence=NULL, ...) {
+                          df_method=c("auto", "Kenward-Roger", "Satterthwaite", "containment", "between-within", "KR-expected", "KR-average", "inner-outer", "residual"),
+                          joint=FALSE, conf_level=0.95, vcov=NULL, equivalence=NULL,
+                          mean_type=NULL, ...) {
   pm_defunct("contrastmeans", match.call(), strict = TRUE, formals_of = formals(sys.function()))
   if (inherits(model, "semireg")) {
     # (it took the fit as a plain model: SEs neither the semireg pairs' nor the mixed model's, df Inf as "residual")
     stop("contrastmeans() does not handle semireg() fits: use predictmeans(fit, modelterm) for their pairs (smooths ",
-         "included, Kenward-Roger for fixed-effect contrasts), or contrastmeans(fit$semer, ...) for contrasts of the ",
-         "fixed effects with the smooths at their covariates' means.", call. = FALSE)
+         "included, Kenward-Roger for fixed-effect contrasts). (contrastmeans(fit$semer, ...) gives contrasts of the ",
+         "fixed part only: the linear part of each smooth, its spline part set to 0.)", call. = FALSE)
   }
+  model <- pm_lp_arg(model, mean_type, "contrastmeans")       # "lp2", ...: a predictor of a gam (R/adapter.R)
   level <- pm_conf_alpha(conf_level)
   vcov_adjust_default <- missing(vcov_adjust)
   dfa <- pm_df_arg(df_method, eval(formals(sys.function())$df_method))
@@ -137,7 +147,6 @@ contrastmeans <- function(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none"
   df_user <- !is.null(dfa$Df)
   if (df_user) Df <- dfa$Df
   pm_equiv_margins(equivalence)                  # check early
-  pm_note_singular(model)
   op <- options(scipen = 6)
   on.exit(options(op), add = TRUE)
 
@@ -216,11 +225,7 @@ contrastmeans <- function(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none"
   # contrasts with a mean over empty cells: on the cells all their means have (R/empty-cells.R)
   cr <- pm_common_rows(km$empty_cells, ctrmatrix, rK, colnames(K))
   rK <- cr$L
-  if (any(cr$sub)) {
-    cn <- if (is.null(rownames(ctrmatrix))) paste("contrast", seq_len(nrow(ctrmatrix))) else rownames(ctrmatrix)
-    message("Contrasts with means over empty cells use only the cells their means all have: ",
-            paste0(cn[cr$sub], ": ", ifelse(cr$na[cr$sub], "none (NA)", cr$over[cr$sub]), collapse = "; "))
-  }
+  # (which cells each contrast uses: column 'over' and the advice contrast_common_cells, R/advice.R)
 
   # Bayesian fits: the contrasts summarised from the draws (R/bayes.R)
   if (pm_is_bayes(model)) {
@@ -235,6 +240,11 @@ contrastmeans <- function(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none"
   ses <- sqrt(diag(vcov.contr))
   cm[cr$na] <- NA                 # no cells in common
   ses[cr$na] <- NA
+  # contrasts that use completely separated rows: the estimate is its limit, no SE or test (R/fit-health.R)
+  health <- pm_fit_health(model)
+  sa <- pm_separated_apply(rK, health, cm, ses)
+  cm <- sa$est
+  ses <- sa$se
   t.v <- cm/ses
   nr <- nrow(rK)
   dv <- t(1/ses)
@@ -245,7 +255,10 @@ contrastmeans <- function(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none"
 	t.p.value <- apply(cbind(t.v, Df), 1, function(x) 2*pt(-abs(x[1]), x[2]))
     p_raw <- t.p.value
     # one family (R/p-adjust.R); Scheffe with the rank of ctrmatrix
-    fams <- pm_families(rep("all", nr), est = !is.na(as.vector(cm)), rank = qr(ctrmatrix)$rank)
+    ok_c <- !is.na(as.vector(cm)) & !is.na(ses)
+    # (Scheffe: the rank of the contrasts that are tested)
+    fams <- pm_families(rep("all", nr), est = ok_c, need_rank = adj == "scheffe",
+                        rank = if (adj == "scheffe") { if (any(ok_c)) qr(ctrmatrix[ok_c, , drop = FALSE])$rank else 0 })
     t.p.value <- pm_adjust_p(adj, t.v, t.p.value, rep_len(Df, nr), fams, R = cor.contr)
     crit <- stats::qt(1 - level/2, Df)
     # simultaneous limits that agree with the adjusted p-values (R/p-adjust.R)
@@ -268,18 +281,23 @@ contrastmeans <- function(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none"
   # permutation p-values; for adj = "mvt" / "westfall" the joint permutation
   # distribution of the contrasts' |t| (max-|t|, Westfall-Young)
   maxt <- nrow(rK) > 1 && adj %in% pm_perm_maxt_methods
-  fam <- pm_perm_family(permlist, rK, model, abs(as.vector(t.v)), 1, joint = TRUE)
+  fam <- pm_perm_family(permlist, rK, model, abs(as.vector(t.v)), 1, joint = TRUE, wald = isTRUE(joint))
   per.p <- fam$p
+  per.p[is.na(ses)] <- NA                                   # (no SE: no test)
   p_raw <- per.p
-  fams <- pm_families(rep("all", nr), est = !is.na(as.vector(cm)))
+  fams <- pm_families(rep("all", nr), est = !is.na(as.vector(cm)) & !is.na(ses))
   if (nrow(rK) > 1 && adj != "none") {
-    per.p <- pm_adjust_p(adj, t.v, per.p, rep(NA_real_, nr), fams, perm_T = list(obs = fam$obs, T = fam$T))
+    per.p <- pm_adjust_p(adj, t.v, per.p, rep(NA_real_, nr), fams, perm_T = list(obs = fam$obs, T = fam$T,
+                                                                                   exact = fam$exact))
   }
   # permutation-t limits of each contrast, and simultaneous ones with the
   # adjustments that have them (max-|t|, bonferroni, sidak; R/p-adjust.R)
-  crit <- pm_perm_crit(fam$T, level)
+  # (each contrast's limits from the statistics its p-value counts: Tp, one reduced model per contrast)
+  Tp <- if (!is.null(fam$Tp)) fam$Tp else fam$T
+  crit <- pm_perm_crit(Tp, level, exact = isTRUE(fam$exact))
   ci_se <- if (!is.null(fam$se)) fam$se else ses   # robust permlist: HC3 SEs
-  crit_adj <- if (nrow(rK) > 1) pm_adjust_crit(adj, level, rep(NA_real_, nr), fams, T = fam$T)
+  crit_adj <- if (nrow(rK) > 1) pm_adjust_crit(adj, level, rep(NA_real_, nr), fams, T = fam$T, exact = isTRUE(fam$exact),
+                                               Tp = Tp)
   eqm <- pm_equiv_margins(equivalence)
   p_equiv <- if (!is.null(eqm)) pm_tost(as.vector(cm), ses, Inf, eqm)       # normal-based
   tab <- pm_contrast_table(rownames(ctrmatrix), cm, ses, rep(NA_real_, nr), t.v, p_raw, per.p, crit, ci_se, crit_adj,
@@ -296,7 +314,8 @@ contrastmeans <- function(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none"
   if (isTRUE(joint)) {
     # all the contrasts together: the F test of pm_joint(), and with a
     # permlist the permutation p-value of the joint Wald F
-    jt <- pm_joint(model, modelterm, ctrmatrix = ctrmatrix, df_method = df_method, weights = weights, vcov = vcov)
+    jt <- pm_joint(model, modelterm, ctrmatrix = ctrmatrix, df_method = df_method, weights = weights, vcov = vcov,
+                   advice = FALSE)
     if (!missing(permlist)) jt$Perm_p_value <- pm_perm_p(fam$Fobs, fam$F, fam$exact)
     dfm <- attr(jt, "df_method")
     jt_raw <- jt
@@ -311,26 +330,26 @@ contrastmeans <- function(model, modelterm, ctrmatrix, ctrnames=NULL, adj="none"
     out[["Joint F test of the contrasts"]] <- jt
   }
   # the stable tables (the 1.x elements above keep their places)
-  out$contrasts <- tab
+  out$contrasts <- pm_col_order(tab, "contrast")          # (R/tidy.R)
   out$joint <- jt_raw
   out$settings <- list(modelterm = modelterm, level = level, adjust = adj,
                        df_method = if (!missing(permlist)) "permutation" else if (df_user) "user" else inf$label,
                        df_cases = pm_df_cases(inf, user = df_user || !missing(permlist)),
                        vcov_adjust = isTRUE(inf$vcov_adjust),
                        vcov = if (is.null(inf$vcov_label)) "model" else inf$vcov_label,
-                       source = pm_fb_label(model),
+                       source = pm_fb_label(model), mean_type = mean_type,
+                       covariates = pm_cov_fixed(km$fctnames, unlist(strsplit(modelterm, ":"))),
                        equivalence = eqm, nperm = if (!missing(permlist)) nsim else NA_integer_,
                        model_class = class(model)[1], version = as.character(utils::packageVersion("predictmeans")))
   class(out) <- "contrastmeans"
-  out <- pm_add_advice(out, pm_contrast_advice(model, tab, adj, out$settings$df_cases, out$settings$vcov))
+  out <- pm_add_advice(out, pm_contrast_advice(model, tab, adj, out$settings$df_cases, out$settings$vcov, health))
   out
 }
 
 ## The table of contrastmeans() in the columns of predictmeans()$pairs:
 ## contrast, over (contrasts on common cells), estimate, std.error, df,
-## statistic, p.value (unadjusted), p.adj, p.equiv, conf.low, conf.high
-## (each contrast's limits), adj.conf.low, adj.conf.high (simultaneous, with
-## the adjustments that have them), p.method, and for a log or logit scale
+## conf.low, conf.high (each contrast's limits), adj.conf.low, adj.conf.high (simultaneous, with
+## the adjustments that have them), statistic, p.value (unadjusted), p.adj, p.equiv, p.method, and for a log or logit scale
 ## the ratio or odds ratio with its limits (contrasts whose weights sum to
 ## zero).
 pm_contrast_table <- function(names, est, se, df, t, p, p_adj, crit, ci_se, crit_adj, p_equiv, p_method, cr, kind) {
@@ -352,13 +371,7 @@ pm_contrast_table <- function(names, est, se, df, t, p, p_adj, crit, ci_se, crit
     out$adj.conf.high <- est + crit_adj*ci_se
   }
   out$p.method <- p_method
-  if (!is.null(kind)) {
-    pre <- if (kind == "log") "ratio" else "odds.ratio"
-    out[[pre]] <- exp(est)
-    out[[paste0(pre, ".conf.low")]] <- exp(out$conf.low)
-    out[[paste0(pre, ".conf.high")]] <- exp(out$conf.high)
-  }
-  out
+  pm_ratio_cols(out, kind)
 }
 
 ## The 1.x table of contrastmeans() (before rounding), read from the table of
@@ -388,8 +401,8 @@ pm_contrast_kind <- function(model, ctrmatrix) {
 ## Methods: the contrasts (or the joint test) as a data frame, and a printed
 ## summary.
 #' @exportS3Method generics::tidy contrastmeans
-tidy.contrastmeans <- function(x, what = c("contrasts", "joint"), ...) {
-  pm_result_table(x, if (!missing(what)) what, c("contrasts", "joint"))    # R/tidy.R
+tidy.contrastmeans <- function(x, what = c("contrasts", "joint"), scale = c("model", "response"), ...) {
+  pm_result_table(x, if (!missing(what)) what, c("contrasts", "joint"), scale = match.arg(scale))    # R/tidy.R
 }
 
 #' @exportS3Method as.data.frame contrastmeans
@@ -398,7 +411,7 @@ as.data.frame.contrastmeans <- function(x, row.names = NULL, optional = FALSE, w
 }
 
 #' @exportS3Method print contrastmeans
-print.contrastmeans <- function(x, digits = 4, ...) {
+print.contrastmeans <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
   s <- x$settings
   cat("Contrasts of '", s$modelterm, "' (", format(100*(1 - s$level)), "% limits; p.adj: ", s$adjust, "; ",
       if (identical(s$df_method, "permutation")) paste(s$nperm, "permutations") else paste(s$df_method, "df"), ")\n",
@@ -408,7 +421,7 @@ print.contrastmeans <- function(x, digits = 4, ...) {
   print(tab, digits = digits, row.names = FALSE)
   jt <- x$joint
   if (!is.null(jt)) {
-    cat("Joint F test: F(", jt$df1, ", ", format(round(jt$df2, 1)), ") = ", format(round(jt$F.ratio, 3)), ", p = ",
+    cat("Joint F test: F(", jt$df1, ", ", format(round(jt$df2, 1)), ") = ", format(round(jt$statistic, 3)), ", p = ",
         format.pval(jt$p.value, digits = 3), if (!is.null(jt$Perm_p_value)) paste0("; permutation p = ",
                                                                                      format.pval(jt$Perm_p_value, digits = 3)),
         "\n", sep = "")

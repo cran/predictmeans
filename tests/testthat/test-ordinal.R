@@ -14,7 +14,7 @@ test_that("latent means, SEs and pairs equal emmeans (mode = 'latent', z tests)"
   skip_on_cran()
   skip_if_not_installed("emmeans")
   for (m in ord_fits()) {
-    r <- predictmeans(m, "temp:contact", pairwise = TRUE)
+    r <- predictmeans(m, "temp:contact", adj = "none")
     e <- as.data.frame(emmeans::emmeans(m, ~ temp * contact))
     e <- e[order(e$temp, e$contact), ]
     expect_equal(r$means$estimate, e$emmean, tolerance = 1e-6)
@@ -86,9 +86,10 @@ test_that("the scale is labelled; mean_type checks; nominal effects give class p
 })
 
 test_that("a positive difference of latent means: higher classes more likely (log odds of P(Y > j))", {
+  skip_if_not_installed("ordinal")
   data(wine, package = "ordinal", envir = environment())
   m <- MASS::polr(rating ~ temp, data = wine, Hess = TRUE)
-  r <- predictmeans(m, "temp", pairwise = TRUE)
+  r <- predictmeans(m, "temp", adj = "none")
   P <- predict(m, newdata = data.frame(temp = c("cold", "warm")), type = "probs")
   lo <- function(p) log((1 - cumsum(p)[1:4]) / cumsum(p)[1:4])        # log odds of P(Y > j), j = 1..4
   d <- r$means$estimate[r$means$temp == "warm"] - r$means$estimate[r$means$temp == "cold"]
@@ -99,6 +100,7 @@ test_that("a positive difference of latent means: higher classes more likely (lo
 
 test_that("atvar keeps each class row with its mean; aliased clm coefficients; links; stops", {
   skip_on_cran()
+  skip_if_not_installed("ordinal")
   data(wine, package = "ordinal", envir = environment())
   m <- MASS::polr(rating ~ temp * contact, data = wine, Hess = TRUE)
   a <- predictmeans(m, "temp:contact", atvar = "contact", mean_type = "mean_class")$probs
@@ -126,6 +128,7 @@ test_that("atvar keeps each class row with its mean; aliased clm coefficients; l
 })
 
 test_that("advice: probabilities averaged over cells; mean class spacing; plots without data", {
+  skip_if_not_installed("ordinal")
   data(wine, package = "ordinal", envir = environment())
   m <- ordinal::clm(rating ~ temp + contact, data = wine)
   a <- advice(predictmeans(m, "temp", mean_type = "prob"))
@@ -141,7 +144,7 @@ test_that("clmm: latent means and class probabilities equal emmeans; inner-outer
   skip_if_not_installed("emmeans")
   data(wine, package = "ordinal", envir = environment())
   m <- ordinal::clmm(rating ~ temp * contact + (1 | judge), data = wine)
-  r <- predictmeans(m, "temp:contact", pairwise = TRUE)
+  r <- predictmeans(m, "temp:contact", adj = "none")
   e <- as.data.frame(emmeans::emmeans(m, ~ temp * contact))
   e <- e[order(e$temp, e$contact), ]
   expect_equal(r$means$estimate, e$emmean, tolerance = 1e-6)
@@ -166,11 +169,12 @@ test_that("clmm: latent means and class probabilities equal emmeans; inner-outer
 
 test_that("clmm: a treatment between clusters gets the df of the clusters", {
   skip_on_cran()
+  skip_if_not_installed("ordinal")
   set.seed(3)
   d <- data.frame(g = factor(rep(1:6, each = 10)), trt = factor(rep(c("A", "B"), each = 30)))
   d$y <- cut(rnorm(6)[d$g] + rlogis(60), c(-Inf, -1, 0.5, Inf), ordered_result = TRUE)
   m <- suppressWarnings(ordinal::clmm(y ~ trt + (1 | g), data = d))
-  r <- predictmeans(m, "trt", pairwise = TRUE)
+  r <- predictmeans(m, "trt", adj = "none")
   expect_equal(r$pairs$df, 4)                                               # 6 clusters - 2
   expect_output(print(summary(r)), "t tests")
 })
@@ -210,12 +214,12 @@ test_that("vglm (parallel): the same model as clm; exact SEs on vglm's covarianc
   data(wine, package = "ordinal", envir = environment())
   ctl <- VGAM::vglm.control(epsilon = 1e-12)
   cm <- ordinal::clm(rating ~ temp * contact, data = wine)
-  rc <- predictmeans(cm, "temp:contact", pairwise = TRUE)
+  rc <- predictmeans(cm, "temp:contact", adj = "none")
   pc <- predictmeans(cm, "temp:contact", mean_type = "prob")$probs
   for (fam in list(VGAM::cumulative(parallel = TRUE), VGAM::cumulative(parallel = TRUE, reverse = TRUE),
                    VGAM::propodds())) {
     m <- VGAM::vglm(rating ~ temp * contact, fam, data = wine, control = ctl)
-    r <- predictmeans(m, "temp:contact", pairwise = TRUE)
+    r <- predictmeans(m, "temp:contact", adj = "none")
     expect_equal(r$means$estimate, rc$means$estimate, tolerance = 1e-6)  # the same model and MLE
     expect_equal(r$pairs$estimate, rc$pairs$estimate, tolerance = 1e-6)
     # SEs: exactly K V K' on vglm's own covariance (expected information; clm's observed: within 2%)
@@ -303,6 +307,7 @@ test_that("vglm: probability SEs for a covariate with large values (analytic del
 
 test_that("clmm population-average class probabilities (bias_adjust = TRUE): quadrature, probit, SEs, both routes", {
   skip_on_cran()
+  skip_if_not_installed("ordinal")
   data(wine, package = "ordinal", envir = environment())
   m <- ordinal::clmm(rating ~ temp + contact + (1 | judge), data = wine)
   pr <- predictmeans(m, "temp", mean_type = "prob", bias_adjust = TRUE)$probs
@@ -352,6 +357,7 @@ test_that("clmm population-average class probabilities (bias_adjust = TRUE): qua
 })
 
 test_that("population-average integral: any SD and link; scalar random slopes stop; sigma refused", {
+  skip_if_not_installed("ordinal")
   for (lk in c("logit", "cloglog")) {
     Fd <- pm_ord_link_fd(lk)
     z <- c(-6, 0, 3)
@@ -385,4 +391,19 @@ test_that("population-average integral: any SD and link; scalar random slopes st
   expect_error(predictmeans(m, "temp", mean_type = "prob", bias_adjust = TRUE, sigma = 1), "'sigma' is not used")
   p <- predictmeans(m, "temp", mean_type = "prob", bias_adjust = TRUE)
   expect_equal(p$settings$bias_adjust, m$ST$judge[1, 1])
+})
+
+## Outside review of 2026-12-10, F01: class probabilities of a mean that is not estimable are NA.
+test_that("clm: no class probabilities for a level that is not estimable at the covariate value", {
+  skip_if_not_installed("ordinal")
+  data("wine", package = "ordinal", envir = environment())
+  wine$alias <- as.numeric(wine$temp == "warm")
+  fit <- ordinal::clm(rating ~ temp + alias, data = wine)
+  for (mt in c("prob", "mean_class")) {
+    pm <- suppressWarnings(suppressMessages(predictmeans(fit, "temp", covariate = list(alias = 0), mean_type = mt)))
+    w <- pm$probs$temp == "warm"
+    expect_true(all(is.na(pm$probs$estimate[w])), label = mt)
+    expect_true(all(is.na(pm$probs$std.error[w])), label = mt)
+    expect_true(all(!is.na(pm$probs$estimate[!w])), label = mt)
+  }
 })

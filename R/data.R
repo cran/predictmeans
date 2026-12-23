@@ -22,7 +22,7 @@
 #' @examples
 #' data(ATP)
 #' fm <- lmer(ATP ~ A*B*time + (1|heart), data = ATP)
-#' predictmeans(fm, "A:B", pairwise = TRUE)$means
+#' predictmeans(fm, "A:B", adj = "none")$means
 #' @name ATP
 #' @docType data
 NULL
@@ -204,7 +204,7 @@ NULL
 #' \code{site} (its coefficient is NA); see the section "Covariates aliased with a factor" of
 #' \code{\link{predictmeans}}. On the four sites and 27 seedlots with complete data (and \code{sitemean}
 #' recomputed for them) \code{predictmeans()} reproduces the means and slopes of the book's Table 5.7
-#' (\code{tests/testthat/test-level-covariate.R}).
+#' (\href{https://github.com/dongwenluo/predictmeans/blob/main/tests/testthat/test-level-covariate.R}{\code{tests/testthat/test-level-covariate.R}}).
 #' @source
 #' Williams, E. R., Harwood, C. E. and Matheson, A. C. (2024). \emph{Experimental Design and Analysis for Tree
 #' Improvement} (3rd ed.). CSIRO Publishing, Table 5.2. \doi{10.1071/9781486317110}
@@ -225,7 +225,7 @@ NULL
 #' of the development of hypertension at the Indiana University School of Medicine, Indianapolis (Pratt et al.
 #' 1989); the same data as \code{HRW::growthIndiana}. The data of M. P. Wand's examples of subject-specific
 #' curves (Harezlak, Ruppert and Wand 2018, section 9.2), which \code{\link{semireg}} reproduces
-#' (\code{tests/testthat/test-semireg-golden.R}).
+#' (\href{https://github.com/dongwenluo/predictmeans/blob/main/tests/testthat/test-semireg-golden.R}{\code{tests/testthat/test-semireg-golden.R}}).
 #' @usage
 #' data(growthIndiana)
 #' @format
@@ -299,7 +299,7 @@ NULL
 #' fit <- semireg(spnbmd ~ s(age, bs = "os", k = 15) + ethnicity + (1 | idnum), data = SBMDfem)
 #' anova(fit)       # ethnicity: F test with Kenward-Roger df; the smooth: likelihood ratio test
 #' # the ethnic groups at age 15, compared in pairs
-#' predictmeans(fit, "ethnicity", covariate = c(age = 15), pairwise = TRUE, adj = "tukey")$pairs
+#' predictmeans(fit, "ethnicity", covariate = c(age = 15), adj = "tukey")$pairs
 #' # growth of bone density: where is the curve rising?
 #' attr(semipred(fit, "age", "age", deriv = 1)$pred_df, "significant")
 #' @name SBMDfem
@@ -441,7 +441,7 @@ NULL
 #' @references
 #' Stock, J. H. and Watson, M. W. (2007). \emph{Introduction to Econometrics}, 2nd edition. Addison-Wesley,
 #' chapters 4-7.
-#' @examples
+#' @examplesIf requireNamespace("glmmTMB", quietly = TRUE)
 #' data(Caschool)
 #' Caschool$log.avginc <- log(Caschool$avginc)
 #' \donttest{

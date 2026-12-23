@@ -34,7 +34,11 @@
 #' by \code{f1}, by \code{f2} and by their interaction, and a variance of zero means the curves of that term have the
 #' same shape (their levels still differ by the fixed terms). The pieces are set up without constraints between them:
 #' the mixed model separates them by their variances, as nested random effects. Each level's curve is the fixed part
-#' plus the common curve plus its deviations.
+#' plus the common curve plus its deviations. \code{by} takes one variable: for a curve per cell of two factors
+#' write \code{s(x, f1:f2)} or \code{s(x, f1*f2)}, or make one factor of the cells
+#' (\code{interaction(f1, f2, sep = ":")}) and use it as \code{by} (\code{s(x, by = f1:f2)} stops). With a
+#' combination of factor levels that has no data the fit drops its fixed columns (rank deficient); \code{semipred()}
+#' then gives its curve as \code{NA} and compares curves on the cells they share.
 #'
 #' A random curve \code{(s(x) | g)} (O'Sullivan basis unless \code{bs} is given) is the group-specific curve model of
 #' Durban et al. (2005) and Harezlak, Ruppert and Wand (2018, section 9.2): each level of \code{g} (a subject) has its
@@ -84,7 +88,7 @@
 #'
 #' The penalised-spline examples fitted by \code{nlme::lme} in Wand's course scripts and in \pkg{HRW} (additive
 #' models, additive mixed models, thin-plate surfaces with given knots, group-specific curves with a contrast curve)
-#' give the same REML log-likelihood and fitted values with \code{semireg()} (\code{tests/testthat/test-semireg-golden.R});
+#' give the same REML log-likelihood and fitted values with \code{semireg()} (\href{https://github.com/dongwenluo/predictmeans/blob/main/tests/testthat/test-semireg-golden.R}{\code{tests/testthat/test-semireg-golden.R}});
 #' their data are in the package: \code{\link{growthIndiana}}, \code{\link{SBMDfem}}, \code{\link{ozoneCalif}},
 #' \code{\link{scallop}}, \code{\link{wageTUnion}}, \code{\link{copper}}, whose help pages show the analyses.
 #' The optimizer is \code{nloptwrap} (lme4's default for \code{lmer}) for gaussian fits since 2.0: on these
@@ -97,7 +101,7 @@
 #'
 #' Moving from 1.x: \code{smZ()} and \code{smoothZ} are superseded and were removed in 2.0 (they stop with a pointer to the formula syntax); \code{vignette("migrating")} shows each
 #' \code{smoothZ = list(sm = smZ(...))} form beside its formula form, which gives the same fit (checked in
-#' \code{dev/check-smz-migration.R}). The variables are no longer centred (1.x's \code{ncenter = TRUE}), which put knots
+#' \href{https://github.com/dongwenluo/predictmeans/blob/main/dev/check-smz-migration.R}{\code{dev/check-smz-migration.R}}). The variables are no longer centred (1.x's \code{ncenter = TRUE}), which put knots
 #' given in the data's units (\code{smZ(x, intKnots = )}) in the wrong place.
 #' @usage
 #' semireg(formula, data, family = NULL, REML = TRUE,
@@ -129,7 +133,7 @@
 #' \code{\link{semipred}} takes for \code{sm_term} and \code{covariate}. \code{summary()} adds the summary of the fitted
 #' mixed model (\code{summary(fit)$model}); \code{tidy(fit)} returns the smooth table and \code{tidy(fit, "fixed")} the
 #' fixed effects with standard errors. A term fitted as another (\code{te()} as \code{t2()}) is printed below the
-#' table and kept in \code{attr(tidy(fit), "requested")} (the term as written and the call fitted). \code{coef()}, \code{fixef()}, \code{vcov()}, \code{fitted()},
+#' table and kept in \code{attr(tidy(fit, "smooths"), "requested")} (the term as written and the call fitted). \code{coef()}, \code{fixef()}, \code{vcov()}, \code{fitted()},
 #' \code{residuals()}, \code{logLik()}, \code{AIC()}, \code{nobs()}, \code{family()}, \code{VarCorr()} and
 #' \code{ranef()} work as for the fitted mixed model, and \code{formula()} gives the formula as written.
 #' \code{anova()} tests the terms and smooths; notes on the fit are in \code{attr(, "advice")} (\code{\link{advice}}).
@@ -160,7 +164,7 @@
 #' mixed models. \emph{Statistics and Computing}, \bold{23}, 341-360.
 #' @seealso \code{\link{semireg_tmb}}, \code{\link{anova.semireg}}, \code{\link{semipred}}, \code{\link{varcomp}}, \code{\link{predictmeans}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' ## 1. Curves in a mixed model (nlme::Dialyzer): a curve of the ultrafiltration rate over
@@ -172,7 +176,11 @@
 #' anova(fm)       # fixed effects (Kenward-Roger df) and a likelihood ratio test of each smooth
 #' varcomp(fm)     # variance components, the smooths' among them
 #' predictmeans(fm, "QB", covariate = c(pressure = 1))$means
+#' semipred(fm, "QB", "pressure")$plt
+#' \donttest{
+#' ## the 300 and 200 curves compared along pressure: simultaneous band, where they differ
 #' semipred(fm, "QB", "pressure", contr = c("300", "200"), band = "simultaneous")$plt
+#' }
 #'
 #' ## 2. A designed experiment: treatments on the whole plots of six blocks, curves over time;
 #' ##    treatment means at a time get Satterthwaite df from the whole-plot stratum
@@ -182,8 +190,9 @@
 #'   rnorm(18, 0, 0.3)[interaction(sp$Block, sp$A)] + rnorm(nrow(sp), 0, 0.3)
 #' fsp <- semireg(y ~ s(t, by = A, bs = "os", k = 6) + (1 | Block) + (1 | Block:A),
 #'                data = sp)
-#' predictmeans(fsp, "A", covariate = c(t = 5), pairwise = TRUE)$pairs
+#' predictmeans(fsp, "A", covariate = c(t = 5), adj = "none")$pairs
 #'
+#' \donttest{
 #' ## 3. Two crossed factors: a common curve and deviation curves for f1, f2 and f1:f2, each
 #' ##    with its own variance; which deviations are needed?
 #' set.seed(1)
@@ -216,7 +225,6 @@
 #'                 s(daggett.pressure.gradient, bs = "os", k = 15), data = ozoneCalif)
 #' anova(fo)$smooth          # a variance per penalty of the surface
 #' semipred(fo, covariate = c("inversion.base.height", "inversion.base.temp"))$plt
-#' \donttest{
 #' ## 7. Binary responses with a random intercept per child (HRW::indonRespir): the probability
 #' ##    of a respiratory infection over age
 #' if (requireNamespace("HRW", quietly = TRUE)) {

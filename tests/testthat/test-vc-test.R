@@ -52,6 +52,7 @@ test_that("glmer: dropping the only random term refits a glm; nested terms (1 | 
 })
 
 test_that("glmmTMB: unstructured terms, ar1() correlation; residual ar1 (dispformula = ~0) variances not tested", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   d <- sleep()
   obj <- function(m) m$fit$objective
@@ -72,6 +73,7 @@ test_that("glmmTMB: unstructured terms, ar1() correlation; residual ar1 (dispfor
 })
 
 test_that("semireg: smooth blocks as anova(), other random terms by refit; semireg_tmb with ar1()", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   d <- sleep()
   s1 <- q(semireg(Reaction ~ s(Days, bs = "os", k = 4) + (Days | Subject), data = d))
@@ -90,6 +92,7 @@ test_that("semireg: smooth blocks as anova(), other random terms by refit; semir
 })
 
 test_that("likelihood ratio statistics equal SAS PROC MIXED / GLIMMIX and Genstat REML (real runs, 2026-11-17)", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   # dev/sas/sas-results-2026-11-17-vctest.txt (pm-reference-vctest.sas),
   # dev/genstat/genstat-results-2026-11-17-run4.txt (pm-reference-4.gen):
@@ -162,6 +165,7 @@ test_that("p-values: mixtures equal SAS GLIMMIX COVTEST; the exact restricted LR
 })
 
 test_that("varcomp(test = TRUE): LRT and p.value by row, hypotheses printed, one warning with guidance", {
+  skip_if_not_installed("glmmTMB")
   data(Orthodont, package = "nlme", envir = environment())
   O <- as.data.frame(Orthodont)
   m <- q(lme4::lmer(distance ~ age + (age | Subject), O))
@@ -233,6 +237,36 @@ test_that("parametric bootstrap: reproducible, the same with several cores, near
   expect_true(all(grepl("parametric bootstrap", tv[!is.na(tv)])))
 })
 
+## Outside review 2026-12-21, item 7: failed draws, the label, and the count of draws.
+test_that("parametric bootstrap: no valid draw gives no p-value; the label counts failed draws", {
+  data("sleepstudy", package = "lme4", envir = environment())
+  m <- q(lme4::lmer(Reaction ~ Days + (1 | Subject), sleepstudy))
+  # the workers are replaced by a map in which the draws listed in 'fail' give no statistic
+  fail_map <- function(fail) function(ncore = 1, packages = character(), n = Inf)
+    list(map = function(X, FUN) lapply(X, function(i) if (fail(i)) NULL else FUN(i)),
+         stop = function() invisible(NULL), ncore = 1L)
+  local_mocked_bindings(pm_perm_mapper = fail_map(function(i) TRUE))
+  b0 <- q(pm_vc_test(m, method = "bootstrap", nboot = 30))[1, ]              # (row 2: the residual, not tested)
+  expect_true(is.na(b0$p.value))                                   # never (0 + 1)/(0 + 1) = 1
+  expect_identical(b0$test, "parametric bootstrap (0 draws, 30 failed)")
+  expect_match(b0$note, "all 30 bootstrap refits failed")
+  expect_warning(varcomp(m, test = TRUE, test_method = "bootstrap", nboot = 30), "all 30 bootstrap refits failed")
+  # half the draws fail: no "stopped early" (the stopping rule did not stop it; LRT far beyond every draw)
+  local_mocked_bindings(pm_perm_mapper = fail_map(function(i) i %% 2 == 0))
+  b1 <- q(pm_vc_test(m, method = "bootstrap", nboot = 30))[1, ]
+  expect_identical(b1$test, "parametric bootstrap (15 draws, 15 failed)")
+  expect_equal(b1$p.value, 1/16)
+  # the number of draws: a positive whole number
+  expect_error(varcomp(m, test = TRUE, test_method = "bootstrap", nboot = 0), "'nboot' must be a positive whole number")
+  expect_error(varcomp(m, test = TRUE, test_method = "bootstrap", nboot = 2.5), "not 2.5")
+  expect_error(varcomp(m, test = TRUE, nsim = NA), "'nsim' must be")
+  fm <- lm(Reaction ~ Days, sleepstudy)
+  expect_error(permmodels(fm, nperm = 2.5), "'nperm' must be a positive whole number")
+  expect_error(bootmodels(fm, nsim = 0), "'nsim' must be")
+  expect_error(permindex(sleepstudy, nsim = -1), "'nsim' must be")
+  expect_error(heritability(m, "Subject", nboot = -1), "'nboot' must be a whole number >= 0")
+})
+
 test_that("varcomp() parametric bootstrap: the same p-values for any ncore, on every platform (pm_perm_mapper())", {
   skip_on_cran()
   set.seed(4419)
@@ -253,4 +287,21 @@ test_that("pm_perm_mapper(): one set of workers for several calls; errors become
   res <- mp$map(1:3, function(i) if (i == 2) stop("no") else i)
   expect_null(res[[2]])
   expect_identical(predictmeans:::pm_perm_mapper(1)$ncore, 1L)
+})
+
+test_that("pm_perm_mapper() on Windows: a package the workers cannot load stops clearly, workers stopped", {
+  skip_on_cran()
+  # the socket-cluster branch, run here by pretending to be Windows
+  mapper <- predictmeans:::pm_perm_mapper
+  env <- new.env(parent = environment(mapper))
+  env$.Platform <- replace(.Platform, "OS.type", "windows")
+  environment(mapper) <- env
+  n0 <- nrow(showConnections())
+  expect_error(mapper(2, packages = "notapkg.pm", n = 3), "could not load package 'notapkg.pm'.*ncore = 1")
+  expect_identical(nrow(showConnections()), n0)
+  mp <- mapper(2, packages = "stats", n = 3)
+  expect_equal(unlist(mp$map(1:3, function(i) i * 2)), c(2, 4, 6))
+  mp$stop()
+  expect_identical(nrow(showConnections()), n0)
+  expect_identical(mapper(8, n = 1)$ncore, 1L)          # never more workers than tasks
 })

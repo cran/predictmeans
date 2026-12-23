@@ -6,7 +6,7 @@
 \usage{
 semireg_tmb(formula, data, family = gaussian(), ziformula = ~0,
         dispformula = ~1, weights = NULL, offset = NULL, contrasts = NULL, na.action,
-        se = TRUE, verbose = FALSE, doFit = TRUE, control = glmmTMBControl(),
+        se = TRUE, verbose = FALSE, doFit = TRUE, control = glmmTMB::glmmTMBControl(),
         REML = TRUE, start = NULL, map = NULL, sparseX = NULL, ...)
 }
 \arguments{
@@ -141,6 +141,7 @@ means and their ratios.
 }
 
 \examples{
+\dontshow{if (requireNamespace("glmmTMB", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 library(predictmeans)
 ## Counts with extra zeros: curves of two treatments, a random site effect, a negative
 ## binomial with zero inflation; the rate ratio of the curves along x and where it differs
@@ -166,7 +167,7 @@ d$y <- sin(d$t/3) + rnorm(12, 0, 0.4)[d$id] +
 d$tf <- factor(d$t)
 fa <- semireg_tmb(y ~ s(t, by = A, bs = "os", k = 4) + (1 | id) + ar1(tf + 0 | id),
                   dispformula = ~0, data = d)
-predictmeans(fa, "A", covariate = c(t = 4), pairwise = TRUE)$pairs
+predictmeans(fa, "A", covariate = c(t = 4), adj = "none")$pairs
 varcomp(fa)
 
 ## Binary responses with a random intercept per child (HRW::indonRespir)
@@ -178,6 +179,7 @@ if (requireNamespace("HRW", quietly = TRUE)) {
   semipred(fb, "age", "age")$plt
 }
 }
+\dontshow{\}) # examplesIf}
 }
 \references{
 Wand, M.P. and Ormerod, J.T. (2008). On semiparametric regression with O'Sullivan penalized splines. \emph{Australian and New Zealand Journal of Statistics.} \bold{50}, 179-198.
@@ -186,5 +188,5 @@ Wand, M.P. and Ormerod, J.T. (2008). On semiparametric regression with O'Sulliva
 \code{\link{semireg}}, \code{\link{anova.semireg}}, \code{\link{semipred}}, \code{\link{varcomp}}
 }
 \author{
-Dongwen Luo, Siva Ganesh and John Koolaard
+Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 }

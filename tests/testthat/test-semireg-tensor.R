@@ -9,6 +9,7 @@ tensor_data <- function() {
 }
 
 test_that("t2(): the same model as gam() with the unconstrained t2 basis and its penalties (paraPen)", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   d <- tensor_data()
   fs <- q(semireg(y ~ t2(x, z) + (1 | g), data = d))
@@ -42,7 +43,7 @@ test_that("t2(..., by = f): a surface per level, fixed terms f + f:x + f:z + f:x
   fb <- q(semireg(y ~ t2(x, z, by = A) + (1 | g), data = d))
   expect_true(all(c("A", "A:x", "A:z", "A:x:z") %in% attr(terms(fb$semer, fixed.only = TRUE), "term.labels")))
   expect_length(fb$u_lst, 6)
-  pm <- q(predictmeans(fb, "A", covariate = c(x = 0.5, z = 0.5), pairwise = TRUE))
+  pm <- q(predictmeans(fb, "A", covariate = c(x = 0.5, z = 0.5), adj = "none"))
   expect_true(is.finite(pm$pairs$df) && pm$pairs$df > 10)
   sb <- anova(fb)$smooth
   expect_equal(nrow(sb), 7)                       # 6 blocks, and all of them jointly (any surface at all)
@@ -61,16 +62,16 @@ test_that("te() fitted as t2(): the term as written is kept in the smooth table 
   d <- data.frame(x = runif(200), z = runif(200))
   d$y <- sin(3 * d$x) * cos(2 * d$z) + rnorm(200, sd = 0.2)
   f <- suppressMessages(semireg(y ~ te(x, z, k = 4), data = d))
-  st <- generics::tidy(f)
+  st <- generics::tidy(f, "smooths")
   expect_identical(attr(st, "requested"), data.frame(requested = "te(x, z, k = 4)", fitted = "t2(x, z, k = 4)"))
   expect_output(print(f), "te(x, z, k = 4) was fitted as t2(x, z, k = 4)", fixed = TRUE)
   # one line per term, with its by variable; the table keeps one layout
   d$f <- gl(2, 100)
   fb <- suppressMessages(semireg(y ~ f + te(x, z, k = 4, by = f), data = d))
-  expect_identical(attr(generics::tidy(fb), "requested")$fitted, "t2(x, z, k = 4, by = f)")
-  expect_identical(names(generics::tidy(fb)), names(st))
+  expect_identical(attr(generics::tidy(fb, "smooths"), "requested")$fitted, "t2(x, z, k = 4, by = f)")
+  expect_identical(names(generics::tidy(fb, "smooths")), names(st))
   # written as t2(): nothing recorded
   f2 <- semireg(y ~ t2(x, z, k = 4) + s(x, k = 5), data = d)
-  expect_null(attr(generics::tidy(f2), "requested"))
-  expect_identical(names(generics::tidy(f2)), names(st))
+  expect_null(attr(generics::tidy(f2, "smooths"), "requested"))
+  expect_identical(names(generics::tidy(f2, "smooths")), names(st))
 })

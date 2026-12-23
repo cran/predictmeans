@@ -134,3 +134,49 @@ test_that("conf.low uses the user's level with adj = \"bonferroni\"; level can b
   expect_equal(pm$conf.high - pm$estimate, qt(0.95, pm$df) * pm$std.error)
   expect_equal(pm$adj.conf.high - pm$estimate, qt(1 - 0.1/(2*m), pm$df) * pm$std.error)
 })
+
+test_that("mvt: the correlation is made one family at a time, after the family size is checked", {
+  set.seed(1)
+  L <- matrix(rnorm(40), 8)
+  V <- crossprod(matrix(rnorm(25), 5))
+  R <- predictmeans:::pm_cor_rows(L, V)
+  ok <- c(2, 5, 7)
+  full <- stats::cov2cor(L %*% V %*% t(L))
+  expect_equal(R(ok), full[ok, ok], tolerance = 1e-14)
+  expect_identical(predictmeans:::pm_R_block(R, ok), R(ok))           # (made once)
+  expect_identical(predictmeans:::pm_R_block(full, ok), full[ok, ok, drop = FALSE])
+  # 50 means: 1225 pairs in one family, more than mvtnorm handles; the stop comes before any correlation is made
+  skip_if_not_installed("mvtnorm")                                     # (adj = "mvt" asks for it first)
+  d <- data.frame(g = factor(rep(1:50, each = 2)), y = rep(c(0, 1), 50) + rep(1:50, each = 2)/10)
+  fm <- lm(y ~ g, data = d)
+  local_mocked_bindings(pm_cor_rows = function(L, V) function(ok) stop("correlation made"))
+  expect_error(suppressMessages(predictmeans(fm, "g", adj = "mvt")), "at most 1000 contrasts in a family \\(here 1225\\)")
+})
+
+test_that("pm_sim_crit(): one chi-square quantile per distinct df gives the per-row draws exactly", {
+  set.seed(1)
+  D <- matrix(rnorm(40), 8)
+  C <- crossprod(matrix(rnorm(25), 5))
+  # the per-row computation the shortcut replaced (one qchisq() per row and draw)
+  ref <- function(df, nsim = 10000) {
+    se <- sqrt(rowSums((D %*% C) * D))
+    df[is.na(df)] <- Inf
+    e <- eigen(C, symmetric = TRUE)
+    DA <- D %*% (e$vectors * rep(sqrt(pmax(e$values, 0)), each = 5))
+    pm_with_seed(20240403, {
+      Z <- matrix(rnorm(5 * nsim), 5)
+      zu <- rnorm(nsim)
+      big <- !is.finite(df) | df > 1e8
+      unlist(lapply(split(seq_len(nsim), ceiling(seq_len(nsim)/1000)), function(j) {
+        T <- abs(DA %*% Z[, j, drop = FALSE])/se
+        u <- rep(pnorm(zu[j]), each = length(df))
+        r <- matrix(qchisq(u, rep(pmin(df, 1e8), length(j))) / rep(pmin(df, 1e8), length(j)), length(df))
+        r[big, ] <- 1
+        apply(matrix(pt(T/sqrt(r), rep(df, length(j))), nrow(T)), 2, max)
+      }))
+    })
+  }
+  for (df in list(rep(12, 8), seq(3.5, 40, length = 8), c(5, 5, Inf, 2e8, 7.25, 7.25, NA, 30))) {
+    expect_identical(pm_sim_crit(D, C, 0.05, df = df, draws = TRUE)$M, ref(df))
+  }
+})

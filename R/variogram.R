@@ -81,7 +81,7 @@
 #' Webster, R. and Oliver, M. A. (1990). \emph{Statistical Methods in Soil and Land Resource Survey}. Oxford
 #' University Press.
 #' @seealso \code{\link{residplot}}, \code{\link{pm_check}} (with \code{row}, \code{col} or \code{coords})
-#' @author Dongwen Luo, Siva Ganesh and John Koolaard
+#' @author Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' # a field trial in 6 rows x 6 columns, 3 blocks of 2 rows, with a smooth trend over the field
@@ -98,6 +98,7 @@
 residvariogram <- function(model, row = NULL, col = NULL, coords = NULL, by = NULL, data = NULL, max_lag = NULL,
                            step = NULL, directions = NULL, segment = 45, lonlat = FALSE, robust = FALSE,
                            min_pairs = 20, nsim = 99, conf_level = 0.95, seed = 2026, ncore = 1, plot = TRUE) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields, rms (R/foreign.R)
   pm_bayes_refuse(model, "residvariogram()")                  # (Bayesian fits: R/bayes.R)
   grid <- !is.null(row) || !is.null(col)
   if (grid == !is.null(coords)) stop("Give either 'row' and 'col' (a row x column grid) or 'coords'.", call. = FALSE)
@@ -382,7 +383,7 @@ pm_vario_sims <- function(model, e, trial, ok, nsim, seed, ncore) {
     r <- pm_vario_used(suppressWarnings(suppressMessages(pm_resid_data(bp$refit(y))))$resid, model)
     if (length(r) == n) r else NULL
   }, ncore = ncore, packages = unique(c("predictmeans", bp$packages)))
-  res <- pm_perm_drop(res)$res
+  res <- pm_perm_drop(res, all_failed = "keep")$res
   if (!length(res)) return(NULL)
   do.call(rbind, res)
 }
@@ -422,7 +423,7 @@ pm_vario_envelope <- function(p, g, stat, S, raw, conf_level) {
 
 ## print() of residvariogram(): the global test, the short lags, the advice.
 #' @exportS3Method print pm_variogram
-print.pm_variogram <- function(x, digits = 3, ...) {
+print.pm_variogram <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
   test <- attr(x, "test")
   if (is.null(test)) {
     print(structure(x, class = "data.frame"), digits = digits, row.names = FALSE)
@@ -464,12 +465,13 @@ print.pm_variogram <- function(x, digits = 3, ...) {
 #' column and along a row; \code{"surface"} every row x column lag as tiles.
 #' @param object A result of \code{residvariogram()}.
 #' @param type \code{"edges"} or \code{"surface"} (grid layouts only).
-#' @param ... Not used.
+#' @param ... Not used: an argument the method does not take stops (a misspelled one names the closest, e.g. \code{typr} for \code{type}).
 #' @return A \code{ggplot} object; \code{plot()} draws it and returns it invisibly.
 #' @seealso \code{\link{residvariogram}}
 #' @name autoplot.pm_variogram
 #' @exportS3Method ggplot2::autoplot pm_variogram
 autoplot.pm_variogram <- function(object, type = c("edges", "surface"), ...) {
+  pm_check_dots(...)
   type <- match.arg(type)
   st <- pm_style_defaults
   d <- structure(object, class = "data.frame")

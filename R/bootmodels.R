@@ -12,7 +12,7 @@
 #' \code{\link{predictmeans}} or \code{\link{contrastmeans}} (argument \code{permlist}) for bootstrap p-values of
 #' pairwise comparisons or contrasts (\code{p.method} \code{"bootstrap"} in the \code{pairs} table).
 #'
-#' In a simulation study (500 data sets per case, 5\% level; \code{dev/sim-boot.R} in the package sources) the
+#' In a simulation study (500 data sets per case, 5\% level; \href{https://github.com/dongwenluo/predictmeans/blob/main/dev/sim-boot.R}{\code{dev/sim-boot.R}}) the
 #' bootstrap corrected the liberal Wald chi-square test of a whole-plot factor in a split plot with 6 blocks (10\%
 #' to 6-7\%, as Kenward-Roger) and kept the level in Poisson and binomial GLMMs, also when other terms had effects.
 #' Like the likelihood-ratio test it relies on the model: with overdispersed counts fitted as Poisson it rejected
@@ -35,12 +35,13 @@
 #' @param ... Not used: \code{prt} (before 2.0) stops with its 2.0 spelling; \code{print()} of the result shows the tables.
 #' @return
 #' Invisibly, a list with \code{permlist} (the coefficients and covariance matrices of the refits),
-#' \code{COEFFICENTS} and \code{ANOVA} (the model's tables with a \code{Boot_p_value} column). Attribute
+#' \code{COEFFICENTS} and \code{ANOVA} (the model's tables with a \code{Boot_p_value} column), and \code{dist} (the
+#' bootstrapped statistics of each test, drawn by \code{autoplot()}, \code{\link{autoplot_perm}}). Attribute
 #' \code{"resampling"} is \code{"parametric bootstrap"}; advice (e.g. on too few samples) in \code{attr(, "advice")}
 #' (\code{\link{advice}}).
 #' @seealso \code{\link{permmodels}}, \code{\link{varcomp}} (\code{test_method = "bootstrap"}), \code{\link{advice}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #'   library(predictmeans)
 #'   Oats$nitro <- factor(Oats$nitro)
@@ -54,8 +55,10 @@ NULL
 
 #' @export
 bootmodels <- function(model, nsim = 999, type = c("I", "II", "III", "1", "2", "3"), seed = NULL, ncore = 1, ...) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields (R/foreign.R)
   pm_bayes_refuse(model, "bootmodels()")                  # (Bayesian fits: R/bayes.R)
   pm_defunct("bootmodels", match.call(), strict = TRUE, formals_of = formals(sys.function()))
+  pm_check_count(nsim, "nsim")                             # (R/misc.R)
   type <- pm_anova_type(type[1])
   if (inherits(model, "aovlist")) {
     stop("bootmodels() does not handle aov models with Error(): fit the error strata as random effects (lmer or ",
@@ -110,12 +113,16 @@ bootmodels <- function(model, nsim = 999, type = c("I", "II", "III", "1", "2", "
   ap[rownames(aT) %in% c("(Intercept)", "Residuals")] <- NA     # the null model keeps the intercept
   ANOVA <- round(cbind(aT, Boot_p_value = ap), 4)
   attr(ANOVA, "heading") <- attr(aT, "heading")
-  out <- pm_permmodels_result(list(permlist = lapply(res, `[[`, 1), COEFFICENTS = COEF, ANOVA = ANOVA), NULL,
+  dist <- pm_perm_dist(c(aT[, scol], t_obs), rbind(matrix(s_sim, nrow = nrow(aT)), matrix(t_sim, nrow = length(t_obs))),
+                       c(ap, bp), c(rownames(aT), rownames(ctab)),
+                       c(rep(sub(" values?$", "", scol), nrow(aT)), rep("|t|", length(t_obs))),
+                       rep(c(FALSE, TRUE), c(nrow(aT), length(t_obs))), "bootstrap")
+  out <- pm_permmodels_result(list(permlist = lapply(res, `[[`, 1), COEFFICENTS = COEF, ANOVA = ANOVA, dist = dist),
+                              NULL,
                               paste0("Note: Boot_p_value is from ", sQuote(B),
                                      " parametric bootstrap samples under the global null model",
-                                     pm_perm_failnote(failures), "."), nperm = B)
+                                     pm_perm_failnote(failures), "."), nperm = B, failures = failures)
   attr(out, "resampling") <- "parametric bootstrap"
   attr(out$permlist, "resampling") <- "parametric bootstrap"      # (also when the list alone is given)
-  if (failures > 0) attr(out, "failures") <- failures
   out
 }

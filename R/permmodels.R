@@ -22,7 +22,7 @@
 #'   not converge count as at least as extreme. A note gives, for each variable, the strata, the number of
 #'   allocations and the smallest attainable p-value (6 clusters split 3/3: 20 allocations, p at least 0.1);
 #'   other terms get none. The result's attribute \code{"resampling"} is \code{"cluster randomisation"}. In a
-#'   simulation with 6-12 clusters (\code{dev/sim-clmm-few/}) it held the level but was weak (power 11\% where the
+#'   simulation with 6-12 clusters (\href{https://github.com/dongwenluo/predictmeans/tree/main/dev/sim-clmm-few/}{\code{dev/sim-clmm-few/}}) it held the level but was weak (power 11\% where the
 #'   inner-outer t test and \code{\link{bootmodels}} had 31-34\%; z tests rejected 9-11\% of true nulls).
 #'   \code{\link{bootmodels}} tests every term, by a parametric bootstrap under the global null.
 #' @param nperm The number of permutations. The default is 4999.
@@ -41,7 +41,9 @@
 #' @param exact \code{TRUE}: \code{perms} holds every permutation the design allows (a complete enumeration), so
 #'   p-values are the proportion of them with a statistic at least as large as the observed one. Otherwise (the
 #'   default \code{FALSE}) the observed data count as one of the permutations: p = (b + 1)/(B + 1), never 0.
-#'   \code{exact = TRUE} without \code{perms}, or with repeated columns, is ignored with a warning.
+#'   \code{exact = TRUE} without \code{perms}, or with repeated columns, is ignored with a warning; so is it when a
+#'   refit fails (the enumeration is then incomplete). \code{predictmeans()} and \code{contrastmeans()} with this
+#'   result use it too: exact p-values, max-|t| adjustments and permutation limits.
 #' @param data The data the model was fitted to, when they cannot be found from the model's call (e.g. after
 #'   transforming variables outside the data).
 #' @param ... Not used: \code{prt} and \code{fo} (before 2.0) stop with their 2.0 spelling. Nothing is printed during
@@ -88,10 +90,13 @@
 #' With \code{method = "freedman-lane"}, \code{permlist} is \code{NULL} and the result has a fourth component,
 #' \code{perm}: what is needed to test any comparison with the same permutations. Give the whole result to
 #' \code{\link{predictmeans}} or \code{\link{contrastmeans}} (argument \code{permlist}) for Freedman-Lane p-values of
-#' pairwise comparisons and contrasts. If refits fail, the number left out is in attribute \code{"failures"}.
+#' pairwise comparisons and contrasts. With \code{method = "raw"}, component \code{dist} keeps the permuted statistics of
+#' each test. \code{autoplot()} draws them (\code{\link{autoplot_perm}}). If refits fail, the number left out is in
+#' attribute \code{"failures"}; a p-value is NA when no resample gave a statistic, and the call stops when every refit
+#' fails (never p = 1 from failures alone).
 #' @details
 #' With \code{method = "auto"} (the default since predictmeans 2.0) the method is chosen by model class from a
-#' simulation study (\code{dev/permutation-plan.md} in the package sources): at present Freedman-Lane for every
+#' simulation study (\href{https://github.com/dongwenluo/predictmeans/blob/main/dev/permutation-plan.md}{\code{dev/permutation-plan.md}}): at present Freedman-Lane for every
 #' class. Use \code{method = "raw"} for the results of predictmeans 1.x.
 #'
 #' With \code{method = "raw"}, the response is permuted for \code{lm}, \code{aov} and \code{glm} models; for
@@ -151,7 +156,7 @@
 #' \emph{Journal of Business & Economic Statistics}, 1, 292-298.
 #' @seealso \code{\link{permlmer}}, \code{\link{permindex}}, \code{\link{permstats}}, \code{\link{permcombine}}, \code{\link{bootmodels}}, \code{\link{advice}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' Oats$nitro <- factor(Oats$nitro)
@@ -211,6 +216,7 @@ pm_perm_stats <- function(rfitmodel, type, test_statistic, Ls = NULL, map3 = NUL
 permmodels <- function(model, nperm=4999, type=c("I", "II", "III", 1, 2, 3),
                        test_statistic=c("Chisq", "F", "LR", "Wald"), exact=FALSE, data=NULL, ncore=1, seed,
                        method=c("auto", "raw", "freedman-lane"), perms=NULL, refit=TRUE, robust=FALSE, ...) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields (R/foreign.R)
   pm_bayes_refuse(model, "permmodels()")                  # (Bayesian fits: R/bayes.R)
   # arguments removed in 2.0 stop with their 2.0 spelling (R/defunct.R)
   pm_defunct("permmodels", match.call(), strict = TRUE, formals_of = formals(sys.function()))
@@ -219,6 +225,7 @@ permmodels <- function(model, nperm=4999, type=c("I", "II", "III", 1, 2, 3),
   # (1.x asked for it in 'fo')
   if (pm_formula_is_object(model)) ncore <- 1
   
+  if (is.null(perms)) pm_check_count(nperm, "nperm")   # (R/misc.R)
   op <- options(scipen = 6)
   on.exit(options(op), add = TRUE)
   type <- pm_anova_type(type[1])
@@ -284,6 +291,7 @@ permmodels <- function(model, nperm=4999, type=c("I", "II", "III", 1, 2, 3),
   nperm <- length(permmod)
   if (nperm==0) stop("permutation can't produce useful data!")
   failnote <- pm_perm_failnote(failures)
+  exact <- pm_perm_complete(exact, failures)   # (R/perm-engine.R)
 
   # lmer: the tables with Satterthwaite df and p-values (as lmerTest's), however
   # the model was fitted (R/anova.R)
@@ -291,10 +299,13 @@ permmodels <- function(model, nperm=4999, type=c("I", "II", "III", 1, 2, 3),
   if (!(inherits(model, "aov"))) {
 	model_tTable <- if (!is.null(lt)) lt$coef else pm_coef_table(model)
     Tvalue <- colnames(model_tTable)[grep("value", colnames(model_tTable))][1] 
-    Tper.p <- pm_perm_p(abs(model_tTable[, Tvalue]), sapply(permmod, function(x) abs(x[[3]][, Tvalue])), exact)
+    T_coef <- sapply(permmod, function(x) abs(x[[3]][, Tvalue]))
+    Tper.p <- pm_perm_p(abs(model_tTable[, Tvalue]), T_coef, exact)
 	if ("(Intercept)" %in% rownames(model_tTable)) Tper.p[1] <- NA
 	COEFFICENTS <- round(cbind(model_tTable, "Perm_p_value"=Tper.p),4)
-  }else COEFFICENTS <- NULL
+    dist_coef <- pm_perm_dist(abs(model_tTable[, Tvalue]), T_coef, Tper.p, rownames(model_tTable),
+                              paste0("|", substr(Tvalue, 1, 1), "|"), TRUE)
+  }else COEFFICENTS <- dist_coef <- NULL
   
   if (type %in% c("I", "1")) {
     key_anova <- if (!is.null(lt)) lt$anova else pm_anova_seq(model)
@@ -305,20 +316,24 @@ permmodels <- function(model, nperm=4999, type=c("I", "II", "III", 1, 2, 3),
     if (class(model)[1] %in% c("lm", "aov")) stats_value <- "F value"  else stats_value <-  test_statistic 
     if (class(model)[1] %in% c("glm")) stats_value <- switch(test_statistic, LR = "LR Chisq", Wald = "Chisq", F = ifelse(type %in% c("2", "II"), "F value", "F values"))  
   }
-  stats.p <- pm_perm_p(key_anova[, stats_value], sapply(permmod, function(x) x[[2]][, stats_value]), exact)
+  T_terms <- sapply(permmod, function(x) x[[2]][, stats_value])
+  stats.p <- pm_perm_p(key_anova[, stats_value], T_terms, exact)
   if ("(Intercept)" %in% rownames(key_anova)) stats.p[1] <- NA
+  dist <- pm_perm_dist(key_anova[, stats_value], T_terms, stats.p, rownames(key_anova),
+                       sub(" values?$", "", stats_value), FALSE)
+  if (!is.null(dist_coef)) dist <- pm_perm_dist(c(dist$obs, dist_coef$obs), rbind(dist$T, dist_coef$T),
+                                                c(dist$p, dist_coef$p), c(dist$names, dist_coef$names),
+                                                c(dist$stat, dist_coef$stat), c(dist$coef, dist_coef$coef))
   ANOVA <- round(cbind(key_anova, "Perm_p_value"=stats.p),4)
   if (!(type %in% c("I", "1"))) attr(ANOVA, "heading") <- attr(key_anova, "heading")
-  
-  ANOVA[is.na(ANOVA)] <-""
+  # (stored numeric with NA, e.g. the Residuals row; blanks only when printed, pm_perm_print_table())
   permlist <- lapply(permmod, `[[`, 1)
   out <- pm_permmodels_result(
-    list("permlist"=permlist, "COEFFICENTS"=COEFFICENTS, "ANOVA"=ANOVA),
+    list("permlist"=permlist, "COEFFICENTS"=COEFFICENTS, "ANOVA"=ANOVA, "dist"=dist),
     if (!is.null(COEFFICENTS)) paste0("Note: Perm_p_value of t test is obtained using ", sQuote(nperm), " permutations",
                                       failnote, "."),
     paste0("Note: Perm_p_value of ", test_statistic, " test is obtained using ", sQuote(nperm), " permutations",
-           failnote, "."), nperm = nperm, exact = exact)
-  if (failures > 0) attr(out, "failures") <- failures
+           failnote, "."), nperm = nperm, exact = exact, failures = failures)
   out
 }
 

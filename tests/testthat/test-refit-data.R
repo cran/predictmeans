@@ -1,0 +1,134 @@
+## Outside review F03 (2026-12-10): data read again from the call or the environment must be those of the fit;
+## a data frame changed after the fit stops instead of giving other means (pm_check_refit_data(), R/refgrid.R).
+
+q <- function(e) suppressWarnings(suppressMessages(e))
+make_d <- function() {
+  set.seed(1)
+  data.frame(g = factor(rep(c("a", "b", "c"), each = 6)), x = rnorm(18), y = rnorm(18, 8))
+}
+
+test_that("changed values or rows after an lm fit stop; reordered, subset and NA rows keep the fit's means", {
+  d <- make_d()
+  fit <- lm(y ~ g + x, data = d)
+  r0 <- q(predictmeans(fit, "g"))$means$estimate
+  d$x <- d$x * 10
+  expect_error(q(predictmeans(fit, "g")), "data of the fit have changed")
+  d <- make_d()[1:12, ]
+  expect_error(q(predictmeans(fit, "g")), "12 rows now, 18 in the fit")
+  # the data given in 'data' are used as before
+  expect_equal(q(predictmeans(fit, "g", data = make_d()))$means$estimate, r0)
+  # unchanged data: reordered rows, a subset and rows with NA give the means of the fit (emmeans as reference)
+  d <- make_d()[sample(18), ]
+  fr <- lm(y ~ g + x, data = d)
+  expect_equal(q(predictmeans(fr, "g"))$means$estimate, r0)
+  d <- make_d()
+  d$y[2] <- NA
+  fs <- lm(y ~ g + x, data = d, subset = x > -1)
+  skip_if_not_installed("emmeans")
+  expect_equal(q(predictmeans(fs, "g"))$means$estimate, summary(emmeans::emmeans(fs, ~ g))$emmean, tolerance = 1e-10)
+})
+
+test_that("an lmer fit whose data changed stops", {
+  skip_on_cran()
+  d <- make_d()
+  d$b <- factor(rep(1:6, 3))
+  fit <- q(lme4::lmer(y ~ g + x + (1 | b), data = d))
+  expect_silent(q(predictmeans(fit, "g")))
+  d$x <- rev(d$x)
+  expect_error(q(predictmeans(fit, "g")), "data of the fit have changed")
+})
+
+test_that("a changed variable inside a function of the formula stops too (Rule 1 review 2026-12-10)", {
+  d <- make_d()
+  d$x <- abs(d$x) + 1
+  d$b <- factor(rep(1:6, 3))
+  fits <- list(lm(y ~ g + log(x), data = d), lm(y ~ g + factor(b), data = d), lm(y ~ g + poly(x, 2), data = d),
+               lm(y ~ g + splines::ns(x, 3), data = d))
+  for (f in fits) expect_silent(q(predictmeans(f, "g")))
+  d$x <- d$x * 3
+  d$b[1:3] <- "6"
+  for (f in fits) expect_error(q(predictmeans(f, "g")), "data of the fit have changed")
+})
+
+## Outside review 2026-12-21, item 2: the user's data first for every class; gls and lme data checked against the fit
+## (no model frame: the fixed part rebuilt from the data must give the fit's fitted values, and the response its
+## fitted values plus residuals).
+test_that("gls and lme: changed data stop or are not used; the user's data come first; lmer takes the right data", {
+  skip_on_cran()
+  d <- make_d()
+  d$b <- factor(rep(1:6, 3))
+  saved <- d
+  fg <- nlme::gls(y ~ g + x, data = d)
+  fl <- nlme::lme(y ~ g + x, random = ~ 1 | b, data = d)
+  fm <- q(lme4::lmer(y ~ g + x + (1 | b), data = d))
+  m_g <- q(predictmeans(fg, "g"))$means$estimate
+  m_l <- q(predictmeans(fl, "g"))$means$estimate
+  m_m <- q(predictmeans(fm, "g"))$means$estimate
+  d$x <- d$x + 1                                         # the data change after the fits
+  expect_error(q(predictmeans(fg, "g")), "not those it was fitted to \\(the fixed part")
+  expect_equal(q(predictmeans(fl, "g"))$means$estimate, m_l)          # lme keeps the data it was fitted to
+  expect_error(q(predictmeans(fm, "g")), "data of the fit have changed")
+  # the right data given: the fit's means (before, gls ignored them and lmer stopped)
+  expect_equal(q(predictmeans(fg, "g", data = saved))$means$estimate, m_g)
+  expect_equal(q(predictmeans(fm, "g", data = saved))$means$estimate, m_m)
+  expect_equal(q(covariatemeans(fg, covariate = "x", data = saved))$means$estimate,
+               q(covariatemeans(nlme::gls(y ~ g + x, data = saved), covariate = "x"))$means$estimate)
+  # the wrong data given stop too, for every class
+  expect_error(q(predictmeans(fg, "g", data = d)), "not those it was fitted to")
+  expect_error(q(predictmeans(fm, "g", data = d)), "data of the fit have changed")
+  expect_error(q(predictmeans(lm(y ~ g + x, data = saved), "g", data = d)), "data of the fit have changed")
+  # the response changed only: the data are still not the fit's
+  d2 <- saved
+  d2$y <- d2$y + 1
+  expect_error(q(predictmeans(fg, "g", data = d2)), "their response differs")
+  # after serialisation, with the data changed
+  f2 <- unserialize(serialize(fg, NULL))
+  expect_error(q(predictmeans(f2, "g")), "not those it was fitted to")
+  expect_equal(q(predictmeans(f2, "g", data = saved))$means$estimate, m_g)
+})
+
+test_that("gls and lme: subset, rows with NA (na.omit, na.exclude) and variance weights keep the fit's rows", {
+  skip_on_cran()
+  d <- make_d()
+  d$b <- factor(rep(1:6, 3))
+  d$w <- rep(1:3, 6)
+  d$y[4] <- NA
+  fits <- list(nlme::gls(y ~ g + x, data = d, na.action = na.omit, subset = x > -1.5),
+               nlme::gls(y ~ g + poly(x, 2), data = d, na.action = na.exclude, weights = nlme::varFixed(~ w)),
+               nlme::lme(y ~ g + x, random = ~ 1 | b, data = d, na.action = na.exclude, subset = x > -1.5),
+               nlme::lme(y ~ g + x, random = ~ 1 | b, data = d, na.action = na.omit, weights = nlme::varFixed(~ w)))
+  keep <- list(d$x > -1.5 & !is.na(d$y), !is.na(d$y), d$x > -1.5 & !is.na(d$y), !is.na(d$y))
+  for (k in seq_along(fits)) {
+    f <- fits[[k]]
+    expect_identical(nrow(pm_get_data(f)), sum(keep[[k]]))          # the fit's rows, checked against it
+    # by hand: x at its mean over the fit's rows (poly: its basis there, from the fit's rows)
+    b <- if (inherits(f, "lme")) nlme::fixef(f) else coef(f)
+    xm <- mean(d$x[keep[[k]]])
+    zx <- if (k == 2) predict(poly(d$x[keep[[k]]], 2), xm) else xm
+    ref <- unname(b[1] + c(0, b["gb"], b["gc"]) + sum(zx * b[grep("x", names(b))]))
+    expect_equal(q(predictmeans(f, "g", vcov_adjust = FALSE))$means$estimate, ref, tolerance = 1e-10)
+  }
+})
+
+test_that("gls and lme: data that already lack the NA rows; one check per call; Kmatrix() names the mismatch (review)", {
+  skip_on_cran()
+  d <- make_d()
+  d$b <- factor(rep(1:6, 3))
+  d$y[c(4, 11)] <- NA
+  dc <- na.omit(d)
+  rownames(dc) <- NULL                                   # (renumbered: the fit's NA row names are rows of dc too)
+  for (f in list(nlme::gls(y ~ g + x, data = d, na.action = na.omit),
+                 nlme::lme(y ~ g + x, random = ~ 1 | b, data = d, na.action = na.omit))) {
+    ref <- q(predictmeans(f, "g"))$means
+    expect_equal(q(predictmeans(f, "g", data = dc))$means, ref, tolerance = 0)
+    expect_equal(q(predictmeans(f, "g", data = d))$means, ref, tolerance = 0)
+  }
+  n <- 0
+  check <- pm_check_nlme_data
+  local_mocked_bindings(pm_check_nlme_data = function(d, model) { n <<- n + 1; check(d, model) })
+  q(predictmeans(nlme::gls(y ~ g + x, data = d, na.action = na.omit), "g", pairwise = TRUE))
+  expect_identical(n, 1)
+  d2 <- dc
+  d2$y <- d2$y + 1
+  expect_error(Kmatrix(nlme::gls(y ~ g + x, data = dc), "g", data = d2), "their response differs")
+})

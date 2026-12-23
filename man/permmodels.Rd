@@ -22,7 +22,7 @@ same statistic, for equal group sizes) are at most \code{nperm} all are used (ex
 not converge count as at least as extreme. A note gives, for each variable, the strata, the number of
 allocations and the smallest attainable p-value (6 clusters split 3/3: 20 allocations, p at least 0.1);
 other terms get none. The result's attribute \code{"resampling"} is \code{"cluster randomisation"}. In a
-simulation with 6-12 clusters (\code{dev/sim-clmm-few/}) it held the level but was weak (power 11\% where the
+simulation with 6-12 clusters (\href{https://github.com/dongwenluo/predictmeans/tree/main/dev/sim-clmm-few/}{\code{dev/sim-clmm-few/}}) it held the level but was weak (power 11\% where the
 inner-outer t test and \code{\link{bootmodels}} had 31-34\%; z tests rejected 9-11\% of true nulls).
 \code{\link{bootmodels}} tests every term, by a parametric bootstrap under the global null.}
 
@@ -45,7 +45,9 @@ for balanced data).}
 \item{exact}{\code{TRUE}: \code{perms} holds every permutation the design allows (a complete enumeration), so
 p-values are the proportion of them with a statistic at least as large as the observed one. Otherwise (the
 default \code{FALSE}) the observed data count as one of the permutations: p = (b + 1)/(B + 1), never 0.
-\code{exact = TRUE} without \code{perms}, or with repeated columns, is ignored with a warning.}
+\code{exact = TRUE} without \code{perms}, or with repeated columns, is ignored with a warning; so is it when a
+refit fails (the enumeration is then incomplete). \code{predictmeans()} and \code{contrastmeans()} with this
+result use it too: exact p-values, max-|t| adjustments and permutation limits.}
 
 \item{data}{The data the model was fitted to, when they cannot be found from the model's call (e.g. after
 transforming variables outside the data).}
@@ -101,7 +103,10 @@ p-value, 1/(B + 1). Advice on the number of permutations is kept in \code{attr(,
 With \code{method = "freedman-lane"}, \code{permlist} is \code{NULL} and the result has a fourth component,
 \code{perm}: what is needed to test any comparison with the same permutations. Give the whole result to
 \code{\link{predictmeans}} or \code{\link{contrastmeans}} (argument \code{permlist}) for Freedman-Lane p-values of
-pairwise comparisons and contrasts. If refits fail, the number left out is in attribute \code{"failures"}.
+pairwise comparisons and contrasts. With \code{method = "raw"}, component \code{dist} keeps the permuted statistics of
+each test. \code{autoplot()} draws them (\code{\link{autoplot_perm}}). If refits fail, the number left out is in
+attribute \code{"failures"}; a p-value is NA when no resample gave a statistic, and the call stops when every refit
+fails (never p = 1 from failures alone).
 }
 \description{
 Permutation t tests of the coefficients of the fixed effects and permutation F (or chi-square) tests of the
@@ -111,7 +116,7 @@ one. Results are the same for any \code{ncore}.
 }
 \details{
 With \code{method = "auto"} (the default since predictmeans 2.0) the method is chosen by model class from a
-simulation study (\code{dev/permutation-plan.md} in the package sources): at present Freedman-Lane for every
+simulation study (\href{https://github.com/dongwenluo/predictmeans/blob/main/dev/permutation-plan.md}{\code{dev/permutation-plan.md}}): at present Freedman-Lane for every
 class. Use \code{method = "raw"} for the results of predictmeans 1.x.
 
 With \code{method = "raw"}, the response is permuted for \code{lm}, \code{aov} and \code{glm} models; for
@@ -210,5 +215,5 @@ Freedman, D. and Lane, D. (1983). A nonstochastic interpretation of reported sig
 \code{\link{permlmer}}, \code{\link{permindex}}, \code{\link{permstats}}, \code{\link{permcombine}}, \code{\link{bootmodels}}, \code{\link{advice}}
 }
 \author{
-Dongwen Luo, Siva Ganesh and John Koolaard
+Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 }

@@ -50,13 +50,10 @@ pm_curve_means <- function(lab, eta, se, df, crit, h = NULL, d = NULL, crit_s = 
     out$adj.conf.high <- est + crit_s*se
   }
   if (!is.null(h)) {
-    hl <- function(lo, hi) {
-      lo <- as.numeric(h(lo))
-      hi <- as.numeric(h(hi))
-      list(pmin(lo, hi), pmax(lo, hi))
-    }
-    out$response <- as.numeric(h(est))
+    out$response <- as.numeric(h(pm_clamp(est, attr(h, "domain"))))
+    hl <- function(lo, hi) unname(pm_back_ci(h, lo, hi, out$response))     # (R/back-transform.R)
     out$response.std.error <- abs(as.numeric(d(est)))*se
+    out$response.std.error[pm_outside(est, attr(h, "domain"))] <- NA_real_     # (as predictmeans(), R/tidy.R)
     l <- hl(out$conf.low, out$conf.high)
     out$response.conf.low <- l[[1]]
     out$response.conf.high <- l[[2]]
@@ -72,10 +69,10 @@ pm_curve_means <- function(lab, eta, se, df, crit, h = NULL, d = NULL, crit_s = 
 ## The table of the difference of two curves (pm_diff_table()$table, 'tab')
 ## in the columns of predictmeans()$pairs: level1, level2, the covariate(s)
 ## ('x', a data frame; default tab$xvar), estimate, std.error, df,
-## statistic, p.value, conf.low, conf.high (pointwise t limits); with a
+## conf.low, conf.high (pointwise t limits), statistic, p.value; with a
 ## simultaneous band (critical values crit_s) also p.adj (p_adj, which
 ## agrees with the band) and adj.conf.low, adj.conf.high; ratio or
-## odds.ratio with their (pointwise) limits for a log or logit; the
+## odds.ratio with its SE and limits (pm_ratio_cols()) for a log or logit; the
 ## response-scale difference (response, ...) when there is a
 ## back-transformation.
 pm_diff_pairs <- function(tab, covariate, levs, level, kind = "none", back = FALSE, crit_s = NULL, p_adj = NULL,
@@ -102,11 +99,7 @@ pm_diff_pairs <- function(tab, covariate, levs, level, kind = "none", back = FAL
     out$adj.conf.low <- est - crit_s*se
     out$adj.conf.high <- est + crit_s*se
   }
-  if (back && kind %in% c("ratio", "odds.ratio")) {
-    out[[kind]] <- exp(est)
-    out[[paste0(kind, ".conf.low")]] <- exp(out$conf.low)
-    out[[paste0(kind, ".conf.high")]] <- exp(out$conf.high)
-  }
+  if (back && kind %in% c("ratio", "odds.ratio")) out <- pm_ratio_cols(out, kind)
   if (back) {
     out$response <- tab$response.diff
     out$response.std.error <- tab$response.ses
@@ -137,13 +130,26 @@ pm_sim_padj <- function(sim, t, df) {
 
 ## What the back-transformation is, for settings$back_transform (as
 ## predictmeans(): pm_back_label(), R/back-transform.R). bt: pm_cov_back().
-pm_curve_back_label <- function(model, trans_arg, bt) {
+pm_curve_back_label <- function(model, trans_arg, bt, random = NULL) {
   if (is.null(bt) || is.null(bt$h)) return(NULL)
   by <- if (!is.null(trans_arg)) "trans" else if (isTRUE(bt$link_scale)) "the inverse link" else {
     rt <- pm_response_trans(model)
     if (is.null(rt)) "trans" else paste0("the inverse of ", rt$label, " (the response in the model formula)")
   }
-  pm_back_label(list(response = TRUE), by, isTRUE(bt$link_scale), model, isTRUE(bt$adjusted))
+  pm_back_label(list(response = TRUE), by, isTRUE(bt$link_scale), model, isTRUE(bt$adjusted), random = random)
+}
+
+## How a simultaneous band of a curve result was made, for notes: semipred() simulates max-|t| over the points
+## of the result (settings$band_points); covariatemeans() uses Scheffe's critical value with the rank of the
+## differences (Working-Hotelling for straight lines); Bayesian fits the Besag et al. (1995) band.
+pm_curve_band_label <- function(x) {
+  s <- x$settings
+  if (identical(s$inference, "Bayesian")) return("Besag et al. (1995) over the covariate values of the result")
+  if (inherits(x, "semipred")) {
+    return(paste0("simulated max-|t| over the ", if (!is.null(s$band_points)) paste0(s$band_points, " "),
+                  "points of the result"))
+  }
+  "Scheffe (rank of the differences) over the covariate"
 }
 
 ## The settings of a curve result.
@@ -160,7 +166,9 @@ pm_curve_settings <- function(model, modelterm, covariate, level, df_method, mea
 
 ## The classed result: the stable tables first, then the 1.x fields.
 pm_curve_result <- function(means = NULL, pairs = NULL, settings, legacy, fun = "covariatemeans", slopes = NULL) {
-  out <- c(list(means = means, slopes = slopes, pairs = pairs, settings = settings), legacy)
+  # (R/tidy.R: one column order; the keys are the columns before the statistics)
+  out <- c(list(means = pm_col_order(means), slopes = pm_col_order(slopes), pairs = pm_pairs_tidy(pairs),
+                settings = settings), legacy)
   out <- out[!vapply(out, is.null, logical(1)) | names(out) %in% c("means", "pairs")]
   class(out) <- c(fun, "pm_curves")
   out
@@ -176,19 +184,22 @@ pm_curve_result <- function(means = NULL, pairs = NULL, settings, legacy, fun = 
 #' \code{conf.high}, ...) and the covariates under their own names. \code{tidy()} and \code{as.data.frame()} return
 #' them, \code{\link{autoplot.pm_curves}} draws them and \code{print()} shows a short summary.
 #' @usage
-#' \method{tidy}{pm_curves}(x, what = c("means", "pairs", "slopes"), ...)
-#'
 #' \method{as.data.frame}{pm_curves}(x, row.names = NULL, optional = FALSE,
 #'               what = c("means", "pairs", "slopes"), ...)
 #'
-#' \method{print}{pm_curves}(x, n = 10, digits = 4, ...)
+#' \method{tidy}{pm_curves}(x, what = c("means", "pairs", "slopes"), scale = c("model", "response"), ...)
+#'
+#' \method{print}{pm_curves}(x, n = 10, digits = getOption("predictmeans.digits", 4), ...)
 #' @param x A result of \code{\link{covariatemeans}} or \code{\link{semipred}}.
 #' @param what Which table: \code{"means"}, \code{"pairs"} or \code{"slopes"}. The default is the one the result
 #'   has (\code{"pairs"} for a result with \code{contr}, \code{"slopes"} for \code{semipred(deriv = 1)}).
+#' @param scale \code{"model"} or \code{"response"}, as in \code{\link{tidy.predictmeans}}; the difference of two
+#'   curves is shown as a ratio, or with \code{contr_scale = "response"} as the difference of the back-transformed
+#'   curves.
 #' @param row.names Optional row names for the result.
 #' @param optional Not used.
 #' @param n The number of rows printed.
-#' @param digits Significant digits printed.
+#' @param digits Significant digits printed (4; \code{options(predictmeans.digits = )} changes the default).
 #' @param \dots Not used.
 #' @return
 #' \code{tidy()} and \code{as.data.frame()}: a data frame with unrounded values. In every table
@@ -207,20 +218,20 @@ pm_curve_result <- function(means = NULL, pairs = NULL, settings, legacy, fun = 
 #'   scale, with \code{statistic} (t) and \code{p.value} of slope = 0.}
 #' \item{\code{pairs}}{\code{level1}, \code{level2}, the covariate(s), \code{estimate} (\code{level1} minus
 #'   \code{level2} on the model scale), \code{std.error}, \code{df}, \code{statistic} (t), \code{p.value},
-#'   \code{conf.low}, \code{conf.high}; \code{ratio} or \code{odds.ratio} with their (pointwise) limits for a log or
-#'   logit scale; and \code{response}, \code{response.std.error}, \code{response.conf.low},
+#'   \code{conf.low}, \code{conf.high}; \code{ratio} or \code{odds.ratio} with its SE and limits (simultaneous
+#'   with a band) for a log or logit scale; and \code{response}, \code{response.std.error}, \code{response.conf.low},
 #'   \code{response.conf.high}, the difference of the back-transformed curves.}
 #' }
 #' \code{settings} (a list in the result) records \code{modelterm}, \code{covariate}, \code{level},
 #' \code{contrast}, \code{band}, \code{df_method}, \code{vcov_adjust}, \code{vcov}, \code{back_transform},
 #' \code{test} (\code{covariatemeans()}: the joint F test that the two curves are the same, with the columns of
-#' \code{\link{pm_joint}}: \code{df1}, \code{df2}, \code{F.ratio}, \code{p.value}), for
+#' \code{\link{pm_joint}}: \code{df1}, \code{df2}, \code{statistic} (F), \code{p.value}), for
 #' \code{semipred()} also \code{deriv}, \code{unconditional} and \code{boundary}, then \code{component}
 #' (zero-inflated \code{glmmTMB} fits), \code{model_class} and \code{version}. \code{significant} (in the result)
 #' holds the ranges of the covariate where the band asked for leaves out zero.
 #' @seealso \code{\link{covariatemeans}}, \code{\link{semipred}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #'   library(predictmeans)
 #'   data(Oats, package="nlme")
@@ -241,8 +252,8 @@ pm_curve_tables <- c("pairs", "slopes", "means")
 pm_curve_what <- function(x) pm_curve_tables[!vapply(pm_curve_tables, function(t) is.null(x[[t]]), logical(1))][1]
 
 #' @exportS3Method generics::tidy pm_curves
-tidy.pm_curves <- function(x, what = c("means", "pairs", "slopes"), ...) {
-  pm_result_table(x, if (!missing(what)) what, pm_curve_tables)            # R/tidy.R
+tidy.pm_curves <- function(x, what = c("means", "pairs", "slopes"), scale = c("model", "response"), ...) {
+  pm_result_table(x, if (!missing(what)) what, pm_curve_tables, scale = match.arg(scale))            # R/tidy.R
 }
 
 #' @exportS3Method as.data.frame pm_curves
@@ -251,7 +262,7 @@ as.data.frame.pm_curves <- function(x, row.names = NULL, optional = FALSE, what 
 }
 
 #' @exportS3Method print pm_curves
-print.pm_curves <- function(x, n = 10, digits = 4, ...) {
+print.pm_curves <- function(x, n = 10, digits = getOption("predictmeans.digits", 4), ...) {
   s <- x$settings
   what <- pm_curve_what(x)
   tab <- x[[what]]
@@ -271,8 +282,8 @@ print.pm_curves <- function(x, n = 10, digits = 4, ...) {
       if (identical(s$df_method, "user")) "df given" else paste(s$df_method, "df"), "\n", sep = "")
   tst <- s$test
   if (!is.null(tst) && is.finite(tst$p.value)) {
-    if (!is.null(tst$F.ratio)) {
-      cat("Curves equal: F(", tst$df1, ", ", format(round(tst$df2, 1)), ") = ", format(round(tst$F.ratio, 3)),
+    if (!is.null(tst$df1)) {                           # (the F test; else the max-|t| test of semipred)
+      cat("Curves equal: F(", tst$df1, ", ", format(round(tst$df2, 1)), ") = ", format(round(tst$statistic, 3)),
           ", p = ", format.pval(tst$p.value, digits = 3), "\n", sep = "")
     } else {
       cat("Curves equal: max |t| = ", format(round(tst$statistic, 3)), " over ", tst$points, " points, p = ",
@@ -280,11 +291,24 @@ print.pm_curves <- function(x, n = 10, digits = 4, ...) {
     }
   }
   sig <- x$significant
-  if (is.data.frame(sig) && length(s$covariate) == 1) {
+  # points with an estimate but no limits: fitted cells at the boundary of the parameter space (R/fit-health.R)
+  # (complete separation: estimates at their limit -Inf/+Inf, or NA where its sign is not determined)
+  nolim <- if (is.data.frame(tab) && !is.null(tab$conf.low)) sum(is.na(tab$conf.low) & !is.na(tab$estimate)) else 0
+  haslim <- if (is.data.frame(tab) && !is.null(tab$conf.low)) sum(!is.na(tab$conf.low)) else 0
+  if (nolim) {
+    ninf <- sum(is.infinite(tab$estimate))
+    cat("No limits at ", nolim, " of ", nrow(tab), " points (fitted cells at the boundary: see the advice",
+        if (ninf) paste0("; ", ninf, " at -Inf/+Inf, their limit"),
+        if (any(is.na(tab$estimate))) paste0("; no estimate at ", sum(is.na(tab$estimate)),
+                                             ": no limit of one sign there, or not estimable"), ")",
+        if (nolim == nrow(tab) || is.null(tst)) "; no test of the curves" else "", ".\n", sep = "")
+  }
+  if (is.data.frame(sig) && length(s$covariate) == 1 && haslim > 0) {
     bw <- if (simult) "simultaneous band" else "pointwise limits"
-    ref <- if (what == "pairs") "no difference" else "0"
+    ref <- if (what == "pairs") "0 (no difference)" else "0"
     lev <- if (!is.null(sig$level) && any(nzchar(sig$level))) paste0(sig$level, ": ") else ""
-    cat(if (!nrow(sig)) paste0("The ", bw, " include ", ref, " at every value of ", cv, " shown.\n") else
+    cat(if (!nrow(sig)) paste0("The ", bw, " include ", ref, " at every value of ", cv, " shown",
+                               if (nolim) " that has limits", ".\n") else
       paste0(if (what == "pairs") "They differ" else paste(if (d == 1) "Slope" else "Curvature", "differs from 0"),
              " (", bw, ") for ", cv, ": ", paste0(lev, format(sig$from, digits = 4), " to ",
                                                   format(sig$to, digits = 4), " (", sig$direction, ")", collapse = "; "),

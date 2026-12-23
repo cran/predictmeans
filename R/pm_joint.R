@@ -35,8 +35,10 @@
 #' pm_joint(model, modelterm, by = NULL, ctrmatrix = NULL,
 #'          df_method = c("auto", "Kenward-Roger", "Satterthwaite", "containment",
 #'            "between-within", "KR-expected", "KR-average", "inner-outer", "residual"),
-#'          weights = c("equal", "proportional", "outer", "cells", "flat"), vcov = NULL)
-#' @param model A fitted model, as for \code{\link{predictmeans}}.
+#'          weights = c("equal", "proportional", "outer", "cells", "flat"), vcov = NULL,
+#'          advice = TRUE, mean_type = NULL)
+#' @param model A fitted model, as for \code{\link{predictmeans}}; not a \code{\link{semireg}} fit (use
+#'   \code{anova()} of the fit).
 #' @param modelterm Name (in "quotes") of the model term whose means are compared, e.g. \code{"nitro:Variety"}.
 #' @param by Optional name(s) of factor(s) of \code{modelterm}: test the differences among the means within each of
 #'   their levels. Without \code{by} and \code{ctrmatrix}, all differences among the means of \code{modelterm} are
@@ -48,8 +50,12 @@
 #' @param weights How the means average over other factors, as in \code{\link{predictmeans}}.
 #' @param vcov Optional covariance of the coefficients, as in \code{\link{predictmeans}}: the F statistic is then
 #'   the Wald F with this covariance, and the denominator df those of the model's own test.
+#' @param mean_type For an mgcv gam with several linear predictors: \code{"lp2"}, ... tests the means of that
+#'   predictor (as in \code{\link{predictmeans}}); \code{NULL} (the default) the first.
+#' @param advice Attach the advice on the fit and the tests (\code{\link{advice}()}); \code{FALSE} skips it (used
+#'   by \code{contrastmeans(joint = TRUE)}, whose own advice covers the fit).
 #' @section Bayesian fits:
-#' For \code{brmsfit} and \code{stanreg} fits (see \code{\link{pm_draws}}) there is no F test: each set of contrasts
+#' For \code{brmsfit}, \code{stanreg} and \code{MCMCglmm} fits (see \code{\link{pm_draws}}) there is no F test: each set of contrasts
 #' gets the posterior region through 0. \code{d2} is the Mahalanobis distance of 0 from the posterior mean of the
 #' contrasts (in their posterior covariance) and \code{p.contour} = (b + 1) / (S + 1), b of the S draws at least as
 #' far from the posterior mean as 0 (Box and Tiao's contour probability; at least 1 / (S + 1)): small when 0 lies
@@ -57,14 +63,17 @@
 #' (\code{d2} near \code{df1} times the F ratio; the posterior of the contrasts is then multivariate t), and with
 #' much data to that of the Wald test; it is not a frequentist p-value.
 #' @return
-#' A data frame with one row per test: the \code{by} levels (if any), \code{df1}, \code{df2}, \code{F.ratio} and
-#' \code{p.value}. Attribute \code{"df_method"} says how \code{df2} was found.
+#' A data frame (class \code{"pm_joint"}) with one row per test: the \code{by} levels (if any), \code{df1},
+#' \code{df2}, \code{statistic} (the F ratio; \code{$F.ratio}, its name before 2.0.3, still reads it) and
+#' \code{p.value}. Attribute \code{"df_method"} says how \code{df2} was found,
+#' \code{"modelterm"} and \code{"hypothesis"} (\code{"equal means"} or \code{"contrasts"}) what was tested;
+#' \code{\link{advice}()} reads the cautions on the fit and the tests (printed below the table).
 #' @references
 #' Kenward, M. G. and Roger, J. H. (1997), Small sample inference for fixed effects from restricted maximum likelihood,
 #' \emph{Biometrics}, 53, 983-997.
 #' @seealso \code{\link{contrastmeans}}, \code{\link{contrast_family}}, \code{\link{predictmeans}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #'   library(predictmeans)
 #'   Oats$nitro <- factor(Oats$nitro)
@@ -81,7 +90,14 @@ NULL
 #' @export
 pm_joint <- function(model, modelterm, by = NULL, ctrmatrix = NULL,
                      df_method = c("auto", "Kenward-Roger", "Satterthwaite", "containment", "between-within", "KR-expected", "KR-average", "inner-outer", "residual"),
-                     weights = c("equal", "proportional", "outer", "cells", "flat"), vcov = NULL) {
+                     weights = c("equal", "proportional", "outer", "cells", "flat"), vcov = NULL, advice = TRUE,
+                     mean_type = NULL) {
+  if (inherits(model, "semireg")) {
+    # (it took the fit as a plain model: the linear part of each smooth only, df Inf; review of 2026-12-08)
+    stop("pm_joint() does not handle semireg() fits: use anova(fit) for the fixed terms and the smooths, or ",
+         "predictmeans(fit, modelterm) for the pairs (smooths included).", call. = FALSE)
+  }
+  model <- pm_lp_arg(model, mean_type, "pm_joint")       # "lp2", ...: a predictor of a gam (R/adapter.R)
   df_method <- match.arg(df_method)
   weights <- match.arg(weights)
   model <- pm_means_model(model)
@@ -148,19 +164,50 @@ pm_joint <- function(model, modelterm, by = NULL, ctrmatrix = NULL,
     inf$ftest(cr$L, modelterm)
   }, numeric(4)))
   out <- if (bayes) data.frame(df1 = res[, 1], d2 = res[, 2], p.contour = res[, 3]) else
-    data.frame(df1 = res[, 1], df2 = res[, 2], F.ratio = res[, 3], p.value = res[, 4])
-  if (any(!is.na(over))) {
-    out$over <- over          # tested on the cells common to the means (empty cells)
-    message("Means over empty cells: tested on the cells all the compared means have (column 'over'; ",
-            "\"none\": no cell in common, NA).")
-  }
+    data.frame(df1 = res[, 1], df2 = res[, 2], statistic = res[, 3], p.value = res[, 4])
+  if (any(!is.na(over))) out$over <- over          # tested on the cells common to the means (empty cells)
   if (!is.null(by_tab)) out <- cbind(by_tab, out)
+  attr(out, "modelterm") <- modelterm                # (what was tested: for pm_publish())
+  attr(out, "hypothesis") <- if (is.null(ctrmatrix)) "equal means" else "contrasts"
   attr(out, "df_method") <- inf$label
   if (bayes) attr(out, "method") <- paste0("posterior region through 0 (", nrow(pm_draws(model)), " draws): ",
                                            "p.contour = (b + 1) / (S + 1), b draws at least as far from the posterior mean as 0; ",
                                            "smallest possible ", signif(1 / (nrow(pm_draws(model)) + 1), 2))
   if (!is.null(inf$vcov_label)) attr(out, "vcov") <- inf$vcov_label
+  if (!is.null(mean_type)) attr(out, "mean_type") <- mean_type
+  class(out) <- c("pm_joint", "data.frame")
+  if (isTRUE(advice)) out <- pm_add_advice(out, pm_joint_advice(model, out, bayes))
   out
+}
+
+## Advice of a pm_joint() result: tests on common cells, and the fit's own (fit health, small df, singular fit,
+## R/advice.R); Bayesian fits: the draws' advice
+pm_joint_advice <- function(model, out, bayes) {
+  rows <- list()
+  if (!is.null(out$over) && any(!is.na(out$over))) rows$over <- pm_common_cells_advice()
+  rows <- c(rows, if (bayes) pm_bayes_advice(model, nrow(pm_draws(model))) else
+    pm_advice_common(model, out$df2, 0, "none", "tests"))
+  rows <- Filter(Negate(is.null), rows)
+  if (length(rows)) do.call(rbind, unname(rows))
+}
+
+## 'F.ratio' (the name of the F statistic before 2.0.3) still reads the 'statistic' column
+#' @exportS3Method "$" pm_joint
+`$.pm_joint` <- function(x, name) {
+  if (identical(name, "F.ratio") && !"F.ratio" %in% names(x)) name <- "statistic"
+  .subset2(x, name)
+}
+#' @exportS3Method "[[" pm_joint
+`[[.pm_joint` <- function(x, i, ...) {
+  if (identical(i, "F.ratio") && !"F.ratio" %in% names(x)) i <- "statistic"
+  NextMethod()
+}
+
+#' @exportS3Method print pm_joint
+print.pm_joint <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
+  print(structure(x, class = "data.frame"), digits = digits, ...)
+  pm_print_advice(x)
+  invisible(x)
 }
 
 ## Contrasts over means spanning the same space as C, as each level used by C

@@ -29,9 +29,10 @@ a constant; the advice \code{smooth_other_covariate} says when the prediction in
 Smooths written alike (two user bases on the same covariates, or \code{s(x) + s(x, k = 5)}) are labelled
 with a tag: the name of the basis function (\code{"s(u,v)[b1]"}, term \code{s_u_v_b1}), else their order
 (\code{"s(x)[2]"}); a term as written then picks its own basis, and an ambiguous one stops with the labels.
-\code{settings$sm_term} records the blocks used.}
+\code{settings$sm_term} records the blocks used, \code{settings$sm_left_out} the blocks left out (noted by
+\code{\link{pm_publish}()}).}
 
-\item{contr}{Two levels of \code{modelterm} (numbers or names, e.g. \code{c(4, 1)} or \code{c("d", "a")}): the difference of their curves (level 4 minus level 1), with limits, along \code{covariate}.}
+\item{contr}{Two levels of \code{modelterm} (numbers or names, e.g. \code{c(4, 1)} or \code{c("d", "a")}): the difference of their curves (level 4 minus level 1), with limits, along \code{covariate}. With several factors (\code{modelterm = "A:B"}) the two are cells of the table of curves, as positions in it (the first factor varies slowest: \code{a:u, a:v, b:u, b:v}) or as labels such as \code{"Lamb:Resistant"}; any two cells can be compared, also ones that differ in both factors. The stop for a wrong value lists the cells with their positions. Compare cells of the model fitted: a factor of the cells (\code{interaction(A, B)}) in \code{s(x, C)} is a different model from \code{s(x, A*B)} (one variance for all cell deviations instead of one per term), whose curves and, above all, SEs can differ (\code{vignette("smooth")}).}
 
 \item{at}{The values of \code{covariate} to predict at (\code{covariateV} before 2.0): a numeric vector (one
 covariate), or a matrix or data frame with one column per covariate (two covariates, e.g. a surface), each row
@@ -55,7 +56,7 @@ besides the smooths.}
 \item{trans}{A function that back-transforms the curves, e.g. \code{trans = exp}. Without it the curves are
 back-transformed by the inverse link of a generalized fit, or by the inverse of a response transformed in the
 formula (\code{log(y)}, \code{sqrt(y)}, \code{log(y + 1)}, ...), as in \code{\link{covariatemeans}} (one rule
-for both); \code{trans = I} keeps the model scale.}
+for both; usually not needed); \code{trans = I}: no back-transformation.}
 
 \item{bias_adjust, sigma}{For back-transformed curves, as in \code{\link{covariatemeans}}: by default a curve is the
 back-transformed fitted value (the median for a transformed response, a typical cluster for a GLMM);
@@ -109,7 +110,7 @@ added (mgcv's \code{unconditional = TRUE} also adds a second-order term, so its 
 parameters and \eqn{V_\theta} the covariance of their estimates (from the Hessian of the deviance; for
 \code{semireg_tmb()} fits TMB's joint precision of all parameters). The default (\code{NULL}) is \code{TRUE}
 for generalized models and \code{FALSE} for gaussian ones: in a simulation of the difference between two curves
-(\code{dev/sim-curve-difference.R}, 150 data sets, nominal 0.95) the bands without it covered 0.93 pointwise and
+(\href{https://github.com/dongwenluo/predictmeans/blob/main/dev/sim-curve-difference.R}{\code{dev/sim-curve-difference.R}}, 150 data sets, nominal 0.95) the bands without it covered 0.93 pointwise and
 0.89-0.91 over the whole curve for Poisson and binary data, and 0.955-0.957 and 0.94-0.95 with it; for gaussian
 data 0.97 without it (0.98 with it). \code{options(predictmeans.semi_unconditional = TRUE)} (or \code{FALSE}) sets
 it for \code{semipred()} and \code{predictmeans()} on \code{semireg} fits.}
@@ -119,7 +120,9 @@ second derivatives along \code{covariate}, one covariate), with bands as for the
 the difference of the slopes (curvatures) of two curves. See \sQuote{Slopes and curvature}.}
 
 \item{contr_scale}{With \code{contr} and a generalized model: \code{"model"} (the default) plots the difference
-on the link scale, as the ratio (log link) or the odds ratio (logit link) of the two curves;
+on the link scale, shown as its exponential: the ratio (log link) or the odds ratio (logit link) of the two
+curves, on a log axis with the reference line at 1 (the log-scale difference, \code{diff}, \code{LL} and
+\code{UL}, is in \code{pred_df});
 \code{"response"} the difference of the back-transformed curves with a delta-method band. See
 \sQuote{Comparing two lines} in \code{\link{covariatemeans}}: the test is on the model scale.}
 }
@@ -175,12 +178,12 @@ Generalized fits (both engines) take the df that \code{\link{predictmeans}} give
 the stratum of the design's random effects in which the fixed coefficients of a point vary (a curve of a
 treatment applied to whole plots: the whole-plot df), the smooth blocks left out (they are not strata of the
 design); with no random term besides the smooths, normal limits (as for a \code{glm} with a known dispersion).
-In a simulation (\file{dev/sim-semireg-glmm-df.R}; Poisson counts in the split plot above, 1000 data sets per
+In a simulation (\href{https://github.com/dongwenluo/predictmeans/blob/main/dev/sim-semireg-glmm-df.R}{\code{dev/sim-semireg-glmm-df.R}}; Poisson counts in the split plot above, 1000 data sets per
 setting) normal limits rejected 5.8-9.2\% of true equalities of two treatments at a time and covered a
 treatment's curve 0.91-0.93, the t limits (10 df) 3.1-5.9\% and 0.955-0.970; bands of differences covered
 0.92-0.96 (normal) and 0.95-0.996 (t).
 
-In a simulation (\file{dev/sim-semipred-df.R}; split plot, 6 blocks, 3 treatments on whole plots, curves over 11
+In a simulation (\href{https://github.com/dongwenluo/predictmeans/blob/main/dev/sim-semipred-df.R}{\code{dev/sim-semipred-df.R}}; split plot, 6 blocks, 3 treatments on whole plots, curves over 11
 times; 500 data sets per setting) normal limits of a treatment's curve covered 0.91 pointwise and 0.92 over the
 whole curve, these t limits (about 8-11 df) 0.94-0.95 and 0.96-0.97; for differences of curves (15-31 df) normal
 0.94-0.96, t 0.96-0.97. With curves by group and no design strata both covered 0.95-0.98.
@@ -192,7 +195,11 @@ the indicators \code{includes0} (the limits include zero) and \code{significant}
 has the columns of \code{covariatemeans(contr = )}: \code{diff}, \code{ses}, \code{LL}, \code{UL} and
 \code{includes0} on the link scale; the \code{ratio} or \code{odds.ratio} with its limits and
 \code{..includes1}; \code{response.diff}, \code{response.ses}, \code{response.LL}, \code{response.UL} and
-\code{response.includes0} on the response scale; and \code{significant} (the link scale). Before 2.0 the band of
+\code{response.includes0} on the response scale; and \code{significant} (the link scale). \code{SE_contr} is
+also there, always equal to \code{ses} (the standard error of the difference on the model scale; it keeps the
+name that linear models and 1.x scripts use). When a curve averages over an empty cell (a rank-deficient fit),
+the two curves are compared on the cells both levels have, as the pairs of \code{predictmeans()}; the column
+\code{over} names them. The curve of an empty cell itself is \code{NA}. Before 2.0 the band of
 a generalized model's difference used the standard error of the link-scale difference multiplied by a weight
 evaluated at the difference of the means, which is not a standard error of any difference. The same difference
 is in the table \code{pairs} in the layout of \code{predictmeans()}. The ranges of the
@@ -215,7 +222,7 @@ below zero (the curve rises or falls) are printed with the result and kept in \c
 scaled by \code{semireg(nscale = TRUE)} is differentiated in its own units. The table \code{slopes} of the
 result has the slopes with \code{statistic} and \code{p.value} of slope = 0 (and \code{p.adj} with a
 simultaneous band), and \code{significant} the ranges. In a simulation
-(\file{dev/sim-semipred-deriv.R}; \eqn{y = \sin(x/1.5)} plus noise, 150 points, 500 data sets) the bands covered
+(\href{https://github.com/dongwenluo/predictmeans/blob/main/dev/sim-semipred-deriv.R}{\code{dev/sim-semipred-deriv.R}}; \eqn{y = \sin(x/1.5)} plus noise, 150 points, 500 data sets) the bands covered
 the true slope 0.97 pointwise and over the whole range with the default 6 knots, 0.99-1.00 with 15; the
 curvature 0.98-1.00.
 }
@@ -280,6 +287,22 @@ db$y <- rbinom(nrow(db), 1, plogis(-1 + 2*sin(pi*db$x) + 0.8*(db$g == "b")*db$x 
 fbin <- semireg(y ~ s(x, by = g, bs = "os", k = 6) + (1 | cl), family = binomial, data = db)
 autoplot(semipred(fbin, "g", "x"))
 head(as.data.frame(semipred(fbin, "g", "x", contr = c("b", "a"))))
+
+# curves by two factors with an empty cell (no data for a:v): its curve is NA, the curves
+# of A average the cells each level has, and contr compares A on the cells both have
+set.seed(2061)
+d2 <- data.frame(x = runif(480, -2, 2), A = gl(2, 240, labels = c("a", "b")),
+                 B = factor(sample(c("u", "v"), 480, TRUE)), id = gl(24, 20))
+d2$y <- rpois(480, exp(1 + 0.6*sin(1.5*d2$x)*(d2$A == "b") + 0.4*d2$x*(d2$B == "v") +
+                         rnorm(24, 0, 0.2)[d2$id]))
+d2 <- subset(d2, !(A == "a" & B == "v"))
+f2 <- semireg(y ~ s(x, A*B, bs = "os", k = 6) + (1 | id), family = poisson, data = d2)
+autoplot(semipred(f2, "A:B", "x"))
+dA <- semipred(f2, "A", "x", contr = c("a", "b"))
+autoplot(dA)                                          # the ratio, on a log axis
+# two cells of A:B (positions in the table of curves, or labels), here b:u against b:v
+semipred(f2, "A:B", "x", contr = c("b:u", "b:v"))$settings$contrast
+autoplot(semipred(f2, "A", "x", contr = c("a", "b"), contr_scale = "response"))
 }
 }
 \references{
@@ -289,5 +312,5 @@ Ruppert, D., Wand, M. P. and Carroll, R. J. (2003), \emph{Semiparametric Regress
 \code{\link{semireg}}, \code{\link{tidy.pm_curves}}, \code{\link{semiboundary}}, \code{\link{covariatemeans}}, \code{\link{advice}}
 }
 \author{
-Dongwen Luo, Siva Ganesh and John Koolaard
+Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 }

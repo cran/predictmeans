@@ -360,9 +360,10 @@ in:</p>
 <span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a><span class="co">#&gt;   &#39;Df&#39; was removed in predictmeans 2.0: use df_method = 30.</span></span>
 <span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a><span class="co">#&gt; See vignette(&quot;migrating&quot;) for every change from 1.1.1.</span></span></code></pre></div>
 <p>Nothing is silently ignored. A rewritten call gives the same numbers
-as 1.1.1, apart from the changes listed under <a href="#defaults-that-change">Defaults that change</a> and <a href="#results-that-change">Results that change</a>. The package sources
-check this for every rewrite (<code>dev/snapshot-*.R</code>,
-<code>dev/check-smz-migration.R</code>).</p>
+as 1.1.1, apart from the changes listed under <a href="#defaults-that-change">Defaults that change</a> and <a href="#results-that-change">Results that change</a>. The package’s
+development scripts check this for every rewrite (<a href="https://github.com/dongwenluo/predictmeans/tree/main/dev">dev/</a>
+on GitHub: <code>snapshot-*.R</code>,
+<code>check-smz-migration.R</code>).</p>
 <style>
 .pm-cols { display: flex; flex-wrap: wrap; gap: 0 1em; margin-bottom: 0.4em; }
 .pm-cols > div { flex: 1 1 18em; min-width: 0; }
@@ -376,9 +377,8 @@ table { display: block; max-width: 100%; overflow-x: auto; }
 <p>The models: <code>fm</code> above; <code>fm0</code>, the same model
 without the interaction; <code>fmc</code>, with <code>nitro</code> as a
 covariate; <code>fs</code>, a smooth model; <code>fit</code> stands for
-any model. Every 2.0 line below is run by
-<code>dev/check-migrating.R</code> in the package sources, and every
-1.1.1 line checked to stop with the 2.0 spelling.</p>
+any model. Every 2.0 line below is run by <a href="https://github.com/dongwenluo/predictmeans/blob/main/dev/check-migrating.R">check-migrating.R</a>,
+and every 1.1.1 line checked to stop with the 2.0 spelling.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>fm0 <span class="ot">&lt;-</span> <span class="fu">lmer</span>(yield <span class="sc">~</span> nitro <span class="sc">+</span> Variety <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Block<span class="sc">/</span>Variety), <span class="at">data =</span> Oats)</span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>fmc <span class="ot">&lt;-</span> <span class="fu">lmer</span>(yield <span class="sc">~</span> nitro <span class="sc">*</span> Variety <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Block<span class="sc">/</span>Variety), <span class="at">data =</span> nlme<span class="sc">::</span>Oats)</span>
 <span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>fs <span class="ot">&lt;-</span> <span class="fu">semireg</span>(rate <span class="sc">~</span> <span class="fu">s</span>(pressure, <span class="at">by =</span> QB, <span class="at">bs =</span> <span class="st">&quot;os&quot;</span>, <span class="at">k =</span> <span class="dv">4</span>) <span class="sc">+</span> (pressure <span class="sc">|</span> Subject),</span>
@@ -389,7 +389,7 @@ any model. Every 2.0 line below is run by
 <div>
 <p>1.1.1</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">predictmeans</span>(fm, <span class="st">&quot;nitro:Variety&quot;</span>,</span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="at">pairwise =</span> <span class="cn">TRUE</span>, <span class="at">level =</span> <span class="fl">0.1</span>,</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>, <span class="at">level =</span> <span class="fl">0.1</span>,</span>
 <span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">plotord =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">1</span>), <span class="at">plottitle =</span> <span class="st">&quot;Yield&quot;</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">prtnum =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a></span>
@@ -412,31 +412,37 @@ any model. Every 2.0 line below is run by
 <div>
 <p>2.0</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>pm <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;nitro:Variety&quot;</span>,</span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="at">pairwise =</span> <span class="cn">TRUE</span>, <span class="at">conf_level =</span> <span class="fl">0.9</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="fu">autoplot</span>(pm, <span class="at">x =</span> <span class="st">&quot;Variety&quot;</span>, <span class="at">group =</span> <span class="st">&quot;nitro&quot;</span>) <span class="sc">+</span></span>
-<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">&quot;Yield&quot;</span>)</span>
-<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co"># plot(pm, ...) prints it</span></span>
-<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a></span>
-<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>pm <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;nitro&quot;</span>, <span class="at">df_method =</span> <span class="dv">30</span>)</span>
-<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a><span class="fu">autoplot</span>(pm, <span class="at">type =</span> <span class="st">&quot;bar&quot;</span>)</span>
-<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a></span>
-<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="fu">predictmeans</span>(fit, <span class="st">&quot;A&quot;</span>,</span>
-<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>  <span class="at">trans =</span> <span class="cf">function</span>(x) <span class="fu">exp</span>(x) <span class="sc">-</span> <span class="dv">1</span>)</span>
-<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a></span>
-<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a><span class="fu">predictmeans</span>(fit_pois, <span class="st">&quot;A&quot;</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>, <span class="at">conf_level =</span> <span class="fl">0.9</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="fu">summary</span>(pm)</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="fu">autoplot</span>(pm, <span class="at">x =</span> <span class="st">&quot;Variety&quot;</span>, <span class="at">group =</span> <span class="st">&quot;nitro&quot;</span>) <span class="sc">+</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">&quot;Yield&quot;</span>)</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co"># plot(pm, ...) prints it</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>pm <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;nitro&quot;</span>, <span class="at">df_method =</span> <span class="dv">30</span>)</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="fu">summary</span>(pm)</span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="fu">autoplot</span>(pm, <span class="at">type =</span> <span class="st">&quot;bar&quot;</span>)</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="fu">predictmeans</span>(fit, <span class="st">&quot;A&quot;</span>,</span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a>  <span class="at">trans =</span> <span class="cf">function</span>(x) <span class="fu">exp</span>(x) <span class="sc">-</span> <span class="dv">1</span>)</span>
 <span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a></span>
-<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;nitro&quot;</span>, <span class="at">ctrmatrix =</span> K,</span>
-<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a>  <span class="at">df_method =</span> <span class="dv">30</span>)</span>
-<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a></span>
-<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a><span class="fu">df_term</span>(fm, <span class="st">&quot;nitro&quot;</span>,</span>
-<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a>  <span class="at">df_method =</span> <span class="st">&quot;Satterthwaite&quot;</span>)</span></code></pre></div>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a><span class="fu">predictmeans</span>(fit_pois, <span class="st">&quot;A&quot;</span>)</span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a></span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;nitro&quot;</span>, <span class="at">ctrmatrix =</span> K,</span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a>  <span class="at">df_method =</span> <span class="dv">30</span>)</span>
+<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a></span>
+<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a><span class="fu">df_term</span>(fm, <span class="st">&quot;nitro&quot;</span>,</span>
+<span id="cb4-22"><a href="#cb4-22" tabindex="-1"></a>  <span class="at">df_method =</span> <span class="st">&quot;Satterthwaite&quot;</span>)</span></code></pre></div>
 </div>
 </div>
 <ul>
 <li>Nothing is printed and no plot is drawn during the call:
 <code>print(pm)</code> (or <code>pm</code> at the prompt) shows the
-tables, <code>autoplot(pm)</code> (or <code>plot(pm)</code>) draws.
+means with a footer (pairs, SED, LSD, adjustment),
+<code>summary(pm)</code> adds the table of pairs,
+<code>print(pm, legacy = TRUE)</code> (or
+<code>options(predictmeans.print = &quot;legacy&quot;)</code>) the 1.x tables;
+<code>autoplot(pm)</code> (or <code>plot(pm)</code>) draws.
 <code>predictmeans()</code> has no <code>plot</code> or
 <code>plot_args</code>: the 1.x plots are <code>autoplot(pm)</code>
 (means with one LSD bar), <code>type = &quot;bar&quot;</code>,
@@ -479,13 +485,13 @@ need no <code>count = TRUE</code>.</li>
 <span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  <span class="at">covariate =</span> <span class="st">&quot;nitro&quot;</span>,</span>
 <span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>  <span class="at">at =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="fl">0.6</span>, <span class="fl">0.1</span>),</span>
 <span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>  <span class="at">conf_level =</span> <span class="fl">0.9</span>)</span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="fu">autoplot</span>(cm, <span class="at">trellis =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>  <span class="at">mtitle =</span> <span class="st">&quot;Yield by nitrogen&quot;</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="fu">autoplot</span>(cm, <span class="at">panel =</span> <span class="fu">character</span>(<span class="dv">0</span>),</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>  <span class="at">title =</span> <span class="st">&quot;Yield by nitrogen&quot;</span>)</span>
 <span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a></span>
 <span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>sp <span class="ot">&lt;-</span> <span class="fu">semipred</span>(fs, <span class="st">&quot;QB&quot;</span>, <span class="st">&quot;pressure&quot;</span>,</span>
 <span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a>  <span class="at">at =</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="dv">1</span>, <span class="fl">1.5</span>))</span>
 <span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a></span>
-<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="fu">autoplot</span>(sp, <span class="at">trellis =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="fu">autoplot</span>(sp, <span class="at">panel =</span> <span class="fu">character</span>(<span class="dv">0</span>))</span>
 <span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a></span>
 <span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a><span class="fu">Kmatrix</span>(fmc, <span class="st">&quot;Variety&quot;</span>, <span class="at">covariate =</span> <span class="st">&quot;nitro&quot;</span>,</span>
 <span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a>  <span class="at">at =</span> <span class="fl">0.3</span>)</span></code></pre></div>
@@ -557,7 +563,7 @@ every permutation and bootstrap test are in
 <span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a></span>
 <span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a><span class="fu">R2_model</span>(fm)</span>
 <span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a></span>
-<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a><span class="fu">predictmeans</span>(fm, <span class="st">&quot;nitro&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a><span class="fu">predictmeans</span>(fm, <span class="st">&quot;nitro&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>,</span>
 <span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a>  <span class="at">letter_ci =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>mean_table</span></code></pre></div>
 </div>
 </div>
@@ -792,10 +798,9 @@ glmer, glmmTMB)</td>
 and with <code>by = f</code> the factor and its slopes) are added
 automatically, so they need not be written, and cannot be forgotten.
 Each form below was fitted both ways on the last build that had
-<code>smZ()</code> (<code>dev/check-smz-migration.R</code> in the
-package sources): the REML log-likelihoods are equal and the fitted
-values and curves agree to 1e-5 or better, unless a note says
-otherwise.</p>
+<code>smZ()</code> (<a href="https://github.com/dongwenluo/predictmeans/blob/main/dev/check-smz-migration.R">check-smz-migration.R</a>):
+the REML log-likelihoods are equal and the fitted values and curves
+agree to 1e-5 or better, unless a note says otherwise.</p>
 <div class="pm-cols">
 <div>
 <p>1.1.1</p>
@@ -1260,12 +1265,14 @@ and <code>ranova()</code></td>
 </tr>
 <tr class="odd">
 <td><code>predictmeans()</code></td>
-<td><code>pairwise</code></td>
-<td><code>FALSE</code>: no comparisons unless <code>TRUE</code></td>
-<td><code>NULL</code>: comparisons are made when <code>adj</code>,
-<code>atvar</code>, <code>permlist</code>, <code>letter_ci</code> or
-<code>pairwise = TRUE</code> asks for them; <code>pairwise</code> only
-sets what is printed</td>
+<td><code>pairwise</code>, <code>adj</code></td>
+<td><code>pairwise = FALSE</code>: no comparisons unless
+<code>TRUE</code>; <code>adj = &quot;none&quot;</code></td>
+<td><code>adj = NULL</code>: no comparisons unless <code>adj</code> (a
+method, <code>&quot;none&quot;</code> for unadjusted), <code>atvar</code>,
+<code>permlist</code> or <code>letter_ci</code> asks for them;
+<code>pairwise</code> is deprecated (<code>TRUE</code> =
+<code>adj = &quot;none&quot;</code>)</td>
 </tr>
 <tr class="even">
 <td><code>predictmeans()</code>, <code>permlmer()</code>,
@@ -1293,6 +1300,20 @@ the optimizer’s tolerance</td>
 <td><code>FALSE</code></td>
 <td>3: the three largest residuals are labelled</td>
 </tr>
+<tr class="even">
+<td><code>predictmeans()</code> and every table or plot with
+letters</td>
+<td>letter groups</td>
+<td>upper case (A, B, C)</td>
+<td>lower case (a, b, c):
+<code>options(predictmeans.letters = &quot;upper&quot;)</code> for 1.x</td>
+</tr>
+<tr class="odd">
+<td>package</td>
+<td>R version</td>
+<td>3.6.0 or later</td>
+<td>4.4.0 or later</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -1309,12 +1330,36 @@ two agree; for unbalanced ones the adjusted SEs are slightly larger.
 <div class="sourceCode" id="cb47"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" tabindex="-1"></a>Om <span class="ot">&lt;-</span> Oats[<span class="sc">-</span><span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">30</span>), ]   <span class="co"># unbalanced</span></span>
 <span id="cb47-2"><a href="#cb47-2" tabindex="-1"></a>fm_u <span class="ot">&lt;-</span> <span class="fu">lmer</span>(yield <span class="sc">~</span> nitro <span class="sc">*</span> Variety <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Block<span class="sc">/</span>Variety), <span class="at">data =</span> Om)</span>
 <span id="cb47-3"><a href="#cb47-3" tabindex="-1"></a>new <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_u, <span class="st">&quot;Variety&quot;</span>)</span>
-<span id="cb47-4"><a href="#cb47-4" tabindex="-1"></a>old <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_u, <span class="st">&quot;Variety&quot;</span>, <span class="at">vcov_adjust =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb47-5"><a href="#cb47-5" tabindex="-1"></a><span class="fu">cbind</span>(<span class="at">SE_2.0 =</span> new<span class="sc">$</span>means<span class="sc">$</span>std.error, <span class="at">SE_1.x =</span> old<span class="sc">$</span>means<span class="sc">$</span>std.error)</span>
-<span id="cb47-6"><a href="#cb47-6" tabindex="-1"></a><span class="co">#&gt;        SE_2.0   SE_1.x</span></span>
-<span id="cb47-7"><a href="#cb47-7" tabindex="-1"></a><span class="co">#&gt; [1,] 8.086340 8.085432</span></span>
-<span id="cb47-8"><a href="#cb47-8" tabindex="-1"></a><span class="co">#&gt; [2,] 8.057580 8.057580</span></span>
-<span id="cb47-9"><a href="#cb47-9" tabindex="-1"></a><span class="co">#&gt; [3,] 8.138192 8.132226</span></span></code></pre></div>
+<span id="cb47-4"><a href="#cb47-4" tabindex="-1"></a><span class="fu">summary</span>(new)</span>
+<span id="cb47-5"><a href="#cb47-5" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;Variety&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb47-6"><a href="#cb47-6" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb47-7"><a href="#cb47-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb47-8"><a href="#cb47-8" tabindex="-1"></a><span class="co">#&gt;      Variety estimate std.error    df conf.low conf.high</span></span>
+<span id="cb47-9"><a href="#cb47-9" tabindex="-1"></a><span class="co">#&gt;  Golden Rain   103.34     8.086 8.777    84.98     121.7</span></span>
+<span id="cb47-10"><a href="#cb47-10" tabindex="-1"></a><span class="co">#&gt;   Marvellous   109.79     8.058 8.657    91.45     128.1</span></span>
+<span id="cb47-11"><a href="#cb47-11" tabindex="-1"></a><span class="co">#&gt;      Victory    97.69     8.138 8.966    79.27     116.1</span></span>
+<span id="cb47-12"><a href="#cb47-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb47-13"><a href="#cb47-13" tabindex="-1"></a><span class="co">#&gt; SED: min 7.577, mean 7.624, max 7.663</span></span>
+<span id="cb47-14"><a href="#cb47-14" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 17.06, mean 17.11, max 17.16</span></span>
+<span id="cb47-15"><a href="#cb47-15" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 3 pairs.</span></span>
+<span id="cb47-16"><a href="#cb47-16" tabindex="-1"></a>old <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_u, <span class="st">&quot;Variety&quot;</span>, <span class="at">vcov_adjust =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb47-17"><a href="#cb47-17" tabindex="-1"></a><span class="fu">summary</span>(old)</span>
+<span id="cb47-18"><a href="#cb47-18" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;Variety&#39; (lmerMod model; df: Kenward-Roger)</span></span>
+<span id="cb47-19"><a href="#cb47-19" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb47-20"><a href="#cb47-20" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb47-21"><a href="#cb47-21" tabindex="-1"></a><span class="co">#&gt;      Variety estimate std.error    df conf.low conf.high</span></span>
+<span id="cb47-22"><a href="#cb47-22" tabindex="-1"></a><span class="co">#&gt;  Golden Rain   103.34     8.085 8.777    84.98     121.7</span></span>
+<span id="cb47-23"><a href="#cb47-23" tabindex="-1"></a><span class="co">#&gt;   Marvellous   109.79     8.058 8.657    91.45     128.1</span></span>
+<span id="cb47-24"><a href="#cb47-24" tabindex="-1"></a><span class="co">#&gt;      Victory    97.69     8.132 8.966    79.28     116.1</span></span>
+<span id="cb47-25"><a href="#cb47-25" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb47-26"><a href="#cb47-26" tabindex="-1"></a><span class="co">#&gt; SED: min 7.576, mean 7.619, max 7.656</span></span>
+<span id="cb47-27"><a href="#cb47-27" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 17.05, mean 17.1, max 17.14</span></span>
+<span id="cb47-28"><a href="#cb47-28" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 3 pairs.</span></span>
+<span id="cb47-29"><a href="#cb47-29" tabindex="-1"></a><span class="fu">cbind</span>(<span class="at">SE_2.0 =</span> new<span class="sc">$</span>means<span class="sc">$</span>std.error, <span class="at">SE_1.x =</span> old<span class="sc">$</span>means<span class="sc">$</span>std.error)</span>
+<span id="cb47-30"><a href="#cb47-30" tabindex="-1"></a><span class="co">#&gt;        SE_2.0   SE_1.x</span></span>
+<span id="cb47-31"><a href="#cb47-31" tabindex="-1"></a><span class="co">#&gt; [1,] 8.086340 8.085432</span></span>
+<span id="cb47-32"><a href="#cb47-32" tabindex="-1"></a><span class="co">#&gt; [2,] 8.057580 8.057580</span></span>
+<span id="cb47-33"><a href="#cb47-33" tabindex="-1"></a><span class="co">#&gt; [3,] 8.138192 8.132226</span></span></code></pre></div>
 </div>
 <div id="means-that-cannot-be-estimated-are-na" class="section level3">
 <h3>Means that cannot be estimated are NA</h3>
@@ -1369,32 +1414,57 @@ others listed in <code>NEWS.md</code>.</p>
 <h2>The result of <code>predictmeans()</code></h2>
 <p>The 1.x list elements are still there, so code that reads
 <code>pm$&quot;Predicted Means&quot;</code> or <code>pm$&quot;Pairwise p-value&quot;</code>
-keeps working. The tables <code>means</code>, <code>pairs</code> and
+keeps working, and <code>print(pm, legacy = TRUE)</code> prints them as
+1.x did. The tables <code>means</code>, <code>pairs</code> and
 <code>settings</code> hold the same numbers in one layout for every
 function (<code>as.data.frame()</code>, <code>tidy()</code>,
 <code>summary()</code>, <code>autoplot()</code>):</p>
 <div class="sourceCode" id="cb48"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" tabindex="-1"></a>pm <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;nitro&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;BH&quot;</span>)</span>
-<span id="cb48-2"><a href="#cb48-2" tabindex="-1"></a><span class="fu">names</span>(pm)</span>
-<span id="cb48-3"><a href="#cb48-3" tabindex="-1"></a><span class="co">#&gt;  [1] &quot;Predicted Means&quot;               &quot;Standard Error of Means&quot;      </span></span>
-<span id="cb48-4"><a href="#cb48-4" tabindex="-1"></a><span class="co">#&gt;  [3] &quot;Standard Error of Differences&quot; &quot;LSD&quot;                          </span></span>
-<span id="cb48-5"><a href="#cb48-5" tabindex="-1"></a><span class="co">#&gt;  [5] &quot;Pairwise p-value&quot;              &quot;mean_table&quot;                   </span></span>
-<span id="cb48-6"><a href="#cb48-6" tabindex="-1"></a><span class="co">#&gt;  [7] &quot;p_valueMatrix&quot;                 &quot;means&quot;                        </span></span>
-<span id="cb48-7"><a href="#cb48-7" tabindex="-1"></a><span class="co">#&gt;  [9] &quot;pairs&quot;                         &quot;settings&quot;</span></span>
-<span id="cb48-8"><a href="#cb48-8" tabindex="-1"></a>pm<span class="sc">$</span><span class="st">`</span><span class="at">Predicted Means</span><span class="st">`</span></span>
-<span id="cb48-9"><a href="#cb48-9" tabindex="-1"></a><span class="co">#&gt; nitro</span></span>
-<span id="cb48-10"><a href="#cb48-10" tabindex="-1"></a><span class="co">#&gt;        0      0.2      0.4      0.6 </span></span>
-<span id="cb48-11"><a href="#cb48-11" tabindex="-1"></a><span class="co">#&gt;  79.3889  98.8889 114.2222 123.3889</span></span>
-<span id="cb48-12"><a href="#cb48-12" tabindex="-1"></a>pm<span class="sc">$</span>means</span>
-<span id="cb48-13"><a href="#cb48-13" tabindex="-1"></a><span class="co">#&gt;   nitro  estimate std.error       df  conf.low conf.high comparison.low</span></span>
-<span id="cb48-14"><a href="#cb48-14" tabindex="-1"></a><span class="co">#&gt; 1     0  79.38889  7.174754 6.791824  62.31730  96.46047       74.92186</span></span>
-<span id="cb48-15"><a href="#cb48-15" tabindex="-1"></a><span class="co">#&gt; 2   0.2  98.88889  7.174754 6.791824  81.81730 115.96047       94.42186</span></span>
-<span id="cb48-16"><a href="#cb48-16" tabindex="-1"></a><span class="co">#&gt; 3   0.4 114.22222  7.174754 6.791824  97.15064 131.29381      109.75519</span></span>
-<span id="cb48-17"><a href="#cb48-17" tabindex="-1"></a><span class="co">#&gt; 4   0.6 123.38889  7.174754 6.791824 106.31730 140.46047      118.92186</span></span>
-<span id="cb48-18"><a href="#cb48-18" tabindex="-1"></a><span class="co">#&gt;   comparison.high group  n estimable</span></span>
-<span id="cb48-19"><a href="#cb48-19" tabindex="-1"></a><span class="co">#&gt; 1        83.85592  A    18      TRUE</span></span>
-<span id="cb48-20"><a href="#cb48-20" tabindex="-1"></a><span class="co">#&gt; 2       103.35592   B   18      TRUE</span></span>
-<span id="cb48-21"><a href="#cb48-21" tabindex="-1"></a><span class="co">#&gt; 3       118.68925    C  18      TRUE</span></span>
-<span id="cb48-22"><a href="#cb48-22" tabindex="-1"></a><span class="co">#&gt; 4       127.85592     D 18      TRUE</span></span></code></pre></div>
+<span id="cb48-2"><a href="#cb48-2" tabindex="-1"></a><span class="fu">summary</span>(pm)</span>
+<span id="cb48-3"><a href="#cb48-3" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;nitro&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb48-4"><a href="#cb48-4" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb48-5"><a href="#cb48-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb48-6"><a href="#cb48-6" tabindex="-1"></a><span class="co">#&gt;  nitro estimate std.error    df conf.low conf.high group</span></span>
+<span id="cb48-7"><a href="#cb48-7" tabindex="-1"></a><span class="co">#&gt;      0    79.39     7.175 6.792    62.32     96.46  a   </span></span>
+<span id="cb48-8"><a href="#cb48-8" tabindex="-1"></a><span class="co">#&gt;    0.2    98.89     7.175 6.792    81.82    115.96   b  </span></span>
+<span id="cb48-9"><a href="#cb48-9" tabindex="-1"></a><span class="co">#&gt;    0.4   114.22     7.175 6.792    97.15    131.29    c </span></span>
+<span id="cb48-10"><a href="#cb48-10" tabindex="-1"></a><span class="co">#&gt;    0.6   123.39     7.175 6.792   106.32    140.46     d</span></span>
+<span id="cb48-11"><a href="#cb48-11" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb48-12"><a href="#cb48-12" tabindex="-1"></a><span class="co">#&gt; 6 pairwise comparisons; 6 with adjusted p &lt; 0.05.</span></span>
+<span id="cb48-13"><a href="#cb48-13" tabindex="-1"></a><span class="co">#&gt;   contrast estimate std.error df conf.low conf.high statistic  p.value    p.adj</span></span>
+<span id="cb48-14"><a href="#cb48-14" tabindex="-1"></a><span class="co">#&gt;    0 - 0.2  -19.500     4.436 45   -28.43  -10.5659    -4.396  &lt; 1e-04  &lt; 1e-04</span></span>
+<span id="cb48-15"><a href="#cb48-15" tabindex="-1"></a><span class="co">#&gt;    0 - 0.4  -34.833     4.436 45   -43.77  -25.8993    -7.853  &lt; 1e-04  &lt; 1e-04</span></span>
+<span id="cb48-16"><a href="#cb48-16" tabindex="-1"></a><span class="co">#&gt;  0.2 - 0.4  -15.333     4.436 45   -24.27   -6.3993    -3.457 0.001205 0.001446</span></span>
+<span id="cb48-17"><a href="#cb48-17" tabindex="-1"></a><span class="co">#&gt;    0 - 0.6  -44.000     4.436 45   -52.93  -35.0659    -9.919  &lt; 1e-04  &lt; 1e-04</span></span>
+<span id="cb48-18"><a href="#cb48-18" tabindex="-1"></a><span class="co">#&gt;  0.2 - 0.6  -24.500     4.436 45   -33.43  -15.5659    -5.523  &lt; 1e-04  &lt; 1e-04</span></span>
+<span id="cb48-19"><a href="#cb48-19" tabindex="-1"></a><span class="co">#&gt;  0.4 - 0.6   -9.167     4.436 45   -18.10   -0.2326    -2.067  0.04456  0.04456</span></span>
+<span id="cb48-20"><a href="#cb48-20" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb48-21"><a href="#cb48-21" tabindex="-1"></a><span class="co">#&gt; SED: 4.436 (equal for all pairs)</span></span>
+<span id="cb48-22"><a href="#cb48-22" tabindex="-1"></a><span class="co">#&gt; LSD (5%, not adjusted): 8.934 (equal for all pairs)</span></span>
+<span id="cb48-23"><a href="#cb48-23" tabindex="-1"></a><span class="co">#&gt; &#39;BH&#39; is step-wise: no LSD goes with its adjusted p-values; compare the means by them.</span></span>
+<span id="cb48-24"><a href="#cb48-24" tabindex="-1"></a><span class="co">#&gt; p-values: t tests, adjusted by &#39;BH&#39;.</span></span>
+<span id="cb48-25"><a href="#cb48-25" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).</span></span>
+<span id="cb48-26"><a href="#cb48-26" tabindex="-1"></a><span class="fu">names</span>(pm)</span>
+<span id="cb48-27"><a href="#cb48-27" tabindex="-1"></a><span class="co">#&gt;  [1] &quot;Predicted Means&quot;               &quot;Standard Error of Means&quot;      </span></span>
+<span id="cb48-28"><a href="#cb48-28" tabindex="-1"></a><span class="co">#&gt;  [3] &quot;Standard Error of Differences&quot; &quot;LSD&quot;                          </span></span>
+<span id="cb48-29"><a href="#cb48-29" tabindex="-1"></a><span class="co">#&gt;  [5] &quot;Pairwise p-value&quot;              &quot;mean_table&quot;                   </span></span>
+<span id="cb48-30"><a href="#cb48-30" tabindex="-1"></a><span class="co">#&gt;  [7] &quot;p_valueMatrix&quot;                 &quot;means&quot;                        </span></span>
+<span id="cb48-31"><a href="#cb48-31" tabindex="-1"></a><span class="co">#&gt;  [9] &quot;pairs&quot;                         &quot;settings&quot;</span></span>
+<span id="cb48-32"><a href="#cb48-32" tabindex="-1"></a>pm<span class="sc">$</span><span class="st">`</span><span class="at">Predicted Means</span><span class="st">`</span></span>
+<span id="cb48-33"><a href="#cb48-33" tabindex="-1"></a><span class="co">#&gt; nitro</span></span>
+<span id="cb48-34"><a href="#cb48-34" tabindex="-1"></a><span class="co">#&gt;        0      0.2      0.4      0.6 </span></span>
+<span id="cb48-35"><a href="#cb48-35" tabindex="-1"></a><span class="co">#&gt;  79.3889  98.8889 114.2222 123.3889</span></span>
+<span id="cb48-36"><a href="#cb48-36" tabindex="-1"></a>pm<span class="sc">$</span>means</span>
+<span id="cb48-37"><a href="#cb48-37" tabindex="-1"></a><span class="co">#&gt;   nitro  estimate std.error       df  conf.low conf.high comparison.low</span></span>
+<span id="cb48-38"><a href="#cb48-38" tabindex="-1"></a><span class="co">#&gt; 1     0  79.38889  7.174754 6.791824  62.31730  96.46047       74.92186</span></span>
+<span id="cb48-39"><a href="#cb48-39" tabindex="-1"></a><span class="co">#&gt; 2   0.2  98.88889  7.174754 6.791824  81.81730 115.96047       94.42186</span></span>
+<span id="cb48-40"><a href="#cb48-40" tabindex="-1"></a><span class="co">#&gt; 3   0.4 114.22222  7.174754 6.791824  97.15064 131.29381      109.75519</span></span>
+<span id="cb48-41"><a href="#cb48-41" tabindex="-1"></a><span class="co">#&gt; 4   0.6 123.38889  7.174754 6.791824 106.31730 140.46047      118.92186</span></span>
+<span id="cb48-42"><a href="#cb48-42" tabindex="-1"></a><span class="co">#&gt;   comparison.high group  n estimable</span></span>
+<span id="cb48-43"><a href="#cb48-43" tabindex="-1"></a><span class="co">#&gt; 1        83.85592     a 18      TRUE</span></span>
+<span id="cb48-44"><a href="#cb48-44" tabindex="-1"></a><span class="co">#&gt; 2       103.35592     b 18      TRUE</span></span>
+<span id="cb48-45"><a href="#cb48-45" tabindex="-1"></a><span class="co">#&gt; 3       118.68925     c 18      TRUE</span></span>
+<span id="cb48-46"><a href="#cb48-46" tabindex="-1"></a><span class="co">#&gt; 4       127.85592     d 18      TRUE</span></span></code></pre></div>
 </div>
 <div id="new-in-2.0" class="section level2">
 <h2>New in 2.0</h2>
@@ -1424,9 +1494,20 @@ GLMMs, restricted permutations (<code>permindex()</code>),
 <code>residplot()</code> and <code>CookD()</code> for every model class,
 <code>varcomp()</code> with intervals and tests,
 <code>R2_model()</code>.</li>
-<li><strong>Other model classes</strong> with a few methods
-(<code>?pm_coef</code>); fewer dependencies; faster Kenward–Roger and
-Satterthwaite.</li>
+<li><strong>Advice</strong>: every result carries cautions from this fit
+and these data (empty cells, singular fit, small df, complete
+separation, …), read with <code>advice()</code>.</li>
+<li><strong>Tables and figures for a paper</strong>:
+<code>pm_publish()</code> (text, LaTeX, Markdown, Word),
+<code>pm_inline()</code>, <code>pm_equation()</code> (the model as
+equations), <code>autoplot(type = &quot;bar&quot;, letters = TRUE)</code>,
+<code>pm_figure()</code>, <code>pm_save()</code>.</li>
+<li><strong>More model classes</strong>: ordinal and categorical
+responses, survival models, <code>mmrm</code>, <code>betareg</code>,
+Bayesian <code>brms</code>, <code>rstanarm</code> and
+<code>MCMCglmm</code> fits (articles on the package website), and other
+classes through emmeans’ basis (<code>?pm_coef</code>); fewer
+dependencies; faster Kenward–Roger and Satterthwaite.</li>
 </ul>
 </div>
 

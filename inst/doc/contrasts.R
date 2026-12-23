@@ -13,6 +13,7 @@ fm <- lmer(yield ~ N * Variety + (1 | Block/Variety), data = Oats)
 p <- sapply(c("none", "tukey", "mvt", "sidak", "scheffe", "holm"), function(a)
   predictmeans(fm, "N", adj = a)$pairs$p.adj)
 pm <- predictmeans(fm, "N")
+summary(pm)
 data.frame(pair = paste(pm$pairs$level1, "-", pm$pairs$level2), signif(p, 3))
 
 ## -----------------------------------------------------------------------------
@@ -57,6 +58,7 @@ pm_slopes(fm2, "nitro", "Variety", adj = "tukey")
 
 ## -----------------------------------------------------------------------------
 pmv <- predictmeans(fm, "N:Variety")
+summary(pmv)
 b <- coef(pmv)
 L <- (names(b) == "0.6:Victory") - (names(b) == "0.6:Golden Rain")
 c(estimate = sum(L * b), SE = sqrt(drop(L %*% vcov(pmv) %*% L)))
@@ -68,12 +70,15 @@ marginaleffects::hypotheses(pmv, hypothesis = sprintf("b%d - b%d = 0", i[1], i[2
 
 ## -----------------------------------------------------------------------------
 pe <- predictmeans(fm, "N", equivalence = 15)
+summary(pe)
 pe$pairs[, c("level1", "level2", "estimate", "std.error", "p.equiv")]
 
 ## -----------------------------------------------------------------------------
 fl <- lm(yield ~ Block + N + Variety, data = Oats)
 pmh <- predictmeans(fl, "N", vcov = "HC3")
+summary(pmh)
 pmh$pairs[, c("level1", "level2", "estimate", "std.error", "p.value")]
 pmh$settings$vcov
-contrastmeans(fl, "N", ctrmatrix = rbind(c(-1, 1, 0, 0), c(0, -1, 1, 0)), vcov = ~ Block)
+contrastmeans(fl, "N", vcov = ~ Block,
+              ctrmatrix = rbind(`0.2 - 0` = c(-1, 1, 0, 0), `0.4 - 0.2` = c(0, -1, 1, 0)))
 

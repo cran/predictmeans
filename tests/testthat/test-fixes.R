@@ -12,8 +12,8 @@ test_that("legacy plot arguments stop with their 2.0 spelling (B1; removed in 2.
 
 test_that("trans = NULL means no back-transformation (B2)", {
   fm <- lm(yield ~ nitro*Variety, data = oats())
-  a <- predictmeans(fm, "nitro", trans = NULL, pairwise = TRUE, plot = FALSE)
-  b <- predictmeans(fm, "nitro", pairwise = TRUE, plot = FALSE)
+  a <- predictmeans(fm, "nitro", trans = NULL, adj = "none", plot = FALSE)
+  b <- predictmeans(fm, "nitro", adj = "none", plot = FALSE)
   expect_equal(a$mean_table, b$mean_table)
 })
 
@@ -54,6 +54,7 @@ test_that("CookD() works for lmer models and agrees with lme", {
 })
 
 test_that("r2_pct(R2_model()): glmmTMB data found outside the global environment; clear over_disp error", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   data("Clinical", package = "predictmeans", envir = environment())
   local_fit <- function(dat) glmmTMB::glmmTMB(cbind(Favorable, Total - Favorable) ~ Treatment + (1|Clinic),
@@ -154,6 +155,7 @@ test_that("Kenward-Roger adjusted SEs are the default for REML lmer fits", {
 
 test_that("permmodels() gives the same tables for lme4 and lmerTest fits", {
   skip_on_cran()
+  skip_if_not_installed("lmerTest")
   d <- oats()
   f1 <- lme4::lmer(yield ~ nitro*Variety + (1|Block/Variety), data = d)
   f2 <- lmerTest::lmer(yield ~ nitro*Variety + (1|Block/Variety), data = d)
@@ -189,7 +191,7 @@ test_that("residplot(): glmmTMB with aliased columns; random part in the column 
 
 test_that("pm_ci_mcp() (letter_ci) accepts LL = UL; model.matrix() of an lme model takes 'data'", {
   # [3, 3] lies inside [2, 4]; [10, 12] overlaps neither
-  expect_identical(unname(trimws(pm_ci_mcp(c(3, 2, 10), c(3, 4, 12)))), c("A", "A", "B"))
+  expect_identical(unname(trimws(pm_ci_mcp(c(3, 2, 10), c(3, 4, 12)))), c("a", "a", "b"))
   # the lme methods are internal to predictmeans
   fm <- nlme::lme(distance ~ age + Sex, random = ~ 1 | Subject, data = nlme::Orthodont)
   X <- predictmeans:::model.matrix.lme(fm)
@@ -208,7 +210,7 @@ test_that("pairs that cannot be estimated do not stop predictmeans with per-pair
                    B = factor(rep(c("b1", "b2", "b1", "b2", "b3"), 10)))
   sp$y <- 5 + 0.3 * (sp$A == "a2") + rnorm(10)[sp$blk] + rnorm(50, sd = 0.3)
   fm <- suppressMessages(lme4::lmer(y ~ A * B + (1 | blk), data = sp))
-  p <- suppressWarnings(suppressMessages(predictmeans(fm, "A", pairwise = TRUE, plot = FALSE)))
+  p <- suppressWarnings(suppressMessages(predictmeans(fm, "A", adj = "none", plot = FALSE)))
   ok <- p$pairs$level1 == "a1" & p$pairs$level2 == "a2"
   expect_true(is.finite(p$pairs$estimate[ok]) && is.finite(p$pairs$df[ok]))
   expect_true(all(is.na(p$pairs$estimate[!ok]) & is.na(p$pairs$df[!ok])))
@@ -223,12 +225,12 @@ test_that("confounded factors in a mixed model: means over the combinations that
                    vol = factor(rep(c("130", "200", "130", "200", "400"), 10)))
   sp$y <- 5 + 0.3 * (sp$vol == "200") + rnorm(10)[sp$blk] + rnorm(50, sd = 0.3)
   fm <- lme4::lmer(y ~ droplet + vol + (1 | blk), data = sp)
-  expect_warning(p <- suppressMessages(predictmeans(fm, "vol", pairwise = TRUE, plot = FALSE)),
+  expect_warning(p <- suppressMessages(predictmeans(fm, "vol", adj = "none", plot = FALSE)),
                  "'droplet' and 'vol' are confounded in the data")
   expect_true(all(is.finite(p$means$estimate)) && all(is.finite(p$pairs$estimate)) && all(is.finite(p$pairs$df)))
   # as the model that says the nesting
   fn <- lme4::lmer(y ~ droplet/vol + (1 | blk), data = sp)
-  pn <- suppressWarnings(suppressMessages(predictmeans(fn, "vol", pairwise = TRUE, plot = FALSE)))
+  pn <- suppressWarnings(suppressMessages(predictmeans(fn, "vol", adj = "none", plot = FALSE)))
   expect_equal(p$means$estimate, pn$means$estimate, tolerance = 1e-6)
   expect_equal(p$pairs$estimate, pn$pairs$estimate, tolerance = 1e-6)
 })

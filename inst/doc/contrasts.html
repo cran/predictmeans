@@ -342,10 +342,12 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 
 <p><code>predictmeans()</code> gives the means of a model term and all
-their pairwise comparisons. This vignette shows what to use when the
-questions are different: comparisons with a control, trends, tests of
-several contrasts at once, slopes of a covariate, and other adjustments
-for multiple testing. The results match emmeans, pbkrtest and lmerTest
+their pairwise comparisons. This vignette covers the other questions, in
+this order: other adjustments for multiple testing, standard families of
+contrasts (comparisons with a control, trends) and contrasts written by
+name, joint tests (slices), slopes of a covariate, contrasts from
+<code>coef()</code> and <code>vcov()</code>, equivalence tests, and
+robust standard errors. The results match emmeans, pbkrtest and lmerTest
 (Kenward–Roger and Satterthwaite) and SAS <code>LSMEANS</code>,
 <code>SLICE</code> and <code>ESTIMATE</code> statements.</p>
 <p>We use the oats split plot again: three varieties on whole plots
@@ -368,14 +370,27 @@ computed by package mvtnorm.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="fu">sapply</span>(<span class="fu">c</span>(<span class="st">&quot;none&quot;</span>, <span class="st">&quot;tukey&quot;</span>, <span class="st">&quot;mvt&quot;</span>, <span class="st">&quot;sidak&quot;</span>, <span class="st">&quot;scheffe&quot;</span>, <span class="st">&quot;holm&quot;</span>), <span class="cf">function</span>(a)</span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">adj =</span> a)<span class="sc">$</span>pairs<span class="sc">$</span>p.adj)</span>
 <span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>pm <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N&quot;</span>)</span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="fu">data.frame</span>(<span class="at">pair =</span> <span class="fu">paste</span>(pm<span class="sc">$</span>pairs<span class="sc">$</span>level1, <span class="st">&quot;-&quot;</span>, pm<span class="sc">$</span>pairs<span class="sc">$</span>level2), <span class="fu">signif</span>(p, <span class="dv">3</span>))</span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="co">#&gt;        pair     none    tukey      mvt    sidak  scheffe     holm</span></span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co">#&gt; 1   0 - 0.2 6.66e-05 3.76e-04 3.66e-04 3.99e-04 1.01e-03 2.00e-04</span></span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="co">#&gt; 2   0 - 0.4 5.65e-10 3.36e-09 1.32e-09 3.39e-09 1.55e-08 2.82e-09</span></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co">#&gt; 3 0.2 - 0.4 1.21e-03 6.39e-03 6.38e-03 7.21e-03 1.34e-02 2.41e-03</span></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt; 4   0 - 0.6 6.70e-13 4.26e-12 1.73e-13 4.02e-12 2.15e-11 4.02e-12</span></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt; 5 0.2 - 0.6 1.58e-06 9.24e-06 5.43e-06 9.50e-06 3.12e-05 6.33e-06</span></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt; 6 0.4 - 0.6 4.46e-02 1.80e-01 1.80e-01 2.39e-01 2.48e-01 4.46e-02</span></span></code></pre></div>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="fu">summary</span>(pm)</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;N&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co">#&gt;    N estimate std.error    df conf.low conf.high</span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt;    0    79.39     7.175 6.792    62.32     96.46</span></span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt;  0.2    98.89     7.175 6.792    81.82    115.96</span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt;  0.4   114.22     7.175 6.792    97.15    131.29</span></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt;  0.6   123.39     7.175 6.792   106.32    140.46</span></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; SED: 4.436 (equal for all pairs)</span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt; LSD (5%): 8.934 (equal for all pairs)</span></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 6 pairs.</span></span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a><span class="fu">data.frame</span>(<span class="at">pair =</span> <span class="fu">paste</span>(pm<span class="sc">$</span>pairs<span class="sc">$</span>level1, <span class="st">&quot;-&quot;</span>, pm<span class="sc">$</span>pairs<span class="sc">$</span>level2), <span class="fu">signif</span>(p, <span class="dv">3</span>))</span>
+<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a><span class="co">#&gt;        pair     none    tukey      mvt    sidak  scheffe     holm</span></span>
+<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a><span class="co">#&gt; 1   0 - 0.2 6.66e-05 3.76e-04 3.66e-04 3.99e-04 1.01e-03 2.00e-04</span></span>
+<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a><span class="co">#&gt; 2   0 - 0.4 5.65e-10 3.36e-09 1.32e-09 3.39e-09 1.55e-08 2.82e-09</span></span>
+<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a><span class="co">#&gt; 3 0.2 - 0.4 1.21e-03 6.39e-03 6.38e-03 7.21e-03 1.34e-02 2.41e-03</span></span>
+<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a><span class="co">#&gt; 4   0 - 0.6 6.70e-13 4.26e-12 1.73e-13 4.02e-12 2.15e-11 4.02e-12</span></span>
+<span id="cb2-23"><a href="#cb2-23" tabindex="-1"></a><span class="co">#&gt; 5 0.2 - 0.6 1.58e-06 9.24e-06 5.43e-06 9.50e-06 3.12e-05 6.33e-06</span></span>
+<span id="cb2-24"><a href="#cb2-24" tabindex="-1"></a><span class="co">#&gt; 6 0.4 - 0.6 4.46e-02 1.80e-01 1.80e-01 2.39e-01 2.48e-01 4.46e-02</span></span></code></pre></div>
 <p>For all pairs of means Tukey and <code>&quot;mvt&quot;</code> agree, up to the
 accuracy of the mvtnorm computation (about 1e-4, which shows only for
 very small p-values); <code>&quot;mvt&quot;</code> also covers other families, as
@@ -391,10 +406,10 @@ comparison on its own. The step-down and false discovery rate methods
 so their pairs have no such columns. <code>contrastmeans()</code> and
 <code>pm_slopes()</code> give their contrasts in the same columns
 (<code>estimate</code>, <code>std.error</code>, <code>df</code>,
-<code>statistic</code>, <code>p.value</code>, <code>p.adj</code>,
 <code>conf.low</code>, <code>conf.high</code>,
-<code>adj.conf.low</code>, <code>adj.conf.high</code>), as below for the
-comparisons with a control.</p>
+<code>adj.conf.low</code>, <code>adj.conf.high</code>,
+<code>statistic</code>, <code>p.value</code>, <code>p.adj</code>), as
+below for the comparisons with a control.</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>pt <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;tukey&quot;</span>)<span class="sc">$</span>pairs</span>
 <span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>pt[<span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;conf.low&quot;</span>, <span class="st">&quot;conf.high&quot;</span>, <span class="st">&quot;adj.conf.low&quot;</span>,</span>
 <span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>     <span class="st">&quot;adj.conf.high&quot;</span>, <span class="st">&quot;p.adj&quot;</span>)]</span>
@@ -430,47 +445,150 @@ the exact Dunnett adjustment:</p>
 <span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt; 0.2 - 0 -1   1   0   0</span></span>
 <span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co">#&gt; 0.4 - 0 -1   0   1   0</span></span>
 <span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="co">#&gt; 0.6 - 0 -1   0   0   1</span></span></code></pre></div>
-<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">ctrmatrix =</span> dunnett, <span class="at">adj =</span> <span class="st">&quot;mvt&quot;</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="co">#&gt; Contrasts of &#39;N&#39; (95% limits; p.adj: mvt; Kenward-Roger df)</span></span>
-<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt;  contrast estimate std.error df statistic   p.value     p.adj conf.low</span></span>
-<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt;   0.2 - 0    19.50     4.436 45     4.396 6.657e-05 2.200e-04    10.57</span></span>
-<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co">#&gt;   0.4 - 0    34.83     4.436 45     7.853 5.649e-10 3.368e-09    25.90</span></span>
-<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt;   0.6 - 0    44.00     4.436 45     9.919 6.697e-13 8.626e-14    35.07</span></span>
-<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt;  conf.high adj.conf.low adj.conf.high</span></span>
-<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt;      28.43        8.718         30.28</span></span>
-<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt;      43.77       24.052         45.62</span></span>
-<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt;      52.93       33.218         54.78</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">ctrmatrix =</span> dunnett, <span class="at">adj =</span> <span class="st">&quot;mvt&quot;</span>)</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Contrast</th>
+<th align="right">Estimate</th>
+<th align="right">SE</th>
+<th align="right">df</th>
+<th align="right">Lower 95%</th>
+<th align="right">Upper 95%</th>
+<th align="right">Adjusted p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">0.2 - 0</td>
+<td align="right">19.50</td>
+<td align="right">4.44</td>
+<td align="right">45.0</td>
+<td align="right">8.72</td>
+<td align="right">30.28</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="even">
+<td align="left">0.4 - 0</td>
+<td align="right">34.83</td>
+<td align="right">4.44</td>
+<td align="right">45.0</td>
+<td align="right">24.05</td>
+<td align="right">45.62</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="odd">
+<td align="left">0.6 - 0</td>
+<td align="right">44.00</td>
+<td align="right">4.44</td>
+<td align="right">45.0</td>
+<td align="right">33.22</td>
+<td align="right">54.78</td>
+<td align="right">&lt;0.001</td>
+</tr>
+</tbody>
+</table>
+<p>Degrees of freedom: Kenward-Roger.<br />
+p-values adjusted by ‘mvt’; the limits are simultaneous (they agree with
+the adjusted p-values).</p>
 <p>Linear and quadratic trends in nitrogen within each variety
 (<code>by</code>), with integer orthogonal polynomial coefficients (the
 nitrogen levels are equally spaced):</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>K2 <span class="ot">&lt;-</span> <span class="fu">Kmatrix</span>(fm, <span class="st">&quot;N:Variety&quot;</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>trends <span class="ot">&lt;-</span> <span class="fu">contrast_family</span>(K2, <span class="st">&quot;poly&quot;</span>, <span class="at">by =</span> <span class="st">&quot;Variety&quot;</span>, <span class="at">max_degree =</span> <span class="dv">2</span>)</span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">ctrmatrix =</span> trends)</span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="co">#&gt; Contrasts of &#39;N:Variety&#39; (95% limits; p.adj: none; Kenward-Roger df)</span></span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="co">#&gt;                contrast estimate std.error df statistic   p.value     p.adj</span></span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="co">#&gt;     Golden Rain: linear  150.667     24.30 45    6.2014 1.568e-07 1.568e-07</span></span>
-<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt;  Golden Rain: quadratic   -8.333     10.87 45   -0.7670 4.471e-01 4.471e-01</span></span>
-<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt;      Marvellous: linear  129.167     24.30 45    5.3165 3.186e-06 3.186e-06</span></span>
-<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt;   Marvellous: quadratic  -12.167     10.87 45   -1.1198 2.688e-01 2.688e-01</span></span>
-<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt;         Victory: linear  162.167     24.30 45    6.6747 3.099e-08 3.099e-08</span></span>
-<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="co">#&gt;      Victory: quadratic  -10.500     10.87 45   -0.9664 3.390e-01 3.390e-01</span></span>
-<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="co">#&gt;  conf.low conf.high</span></span>
-<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a><span class="co">#&gt;    101.73   199.601</span></span>
-<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a><span class="co">#&gt;    -30.22    13.551</span></span>
-<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="co">#&gt;     80.23   178.101</span></span>
-<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a><span class="co">#&gt;    -34.05     9.717</span></span>
-<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a><span class="co">#&gt;    113.23   211.101</span></span>
-<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a><span class="co">#&gt;    -32.38    11.384</span></span>
-<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
-<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a><span class="co">#&gt; i 6 contrasts tested without adjustment: some will be significant by</span></span>
-<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a><span class="co">#&gt;   chance. If they are a family, use adj = &quot;holm&quot; (any design) or</span></span>
-<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a><span class="co">#&gt;   &quot;tukey&quot;/&quot;mvt&quot; (all pairs).</span></span></code></pre></div>
-<p>The result prints its table; <code>as.data.frame()</code> (or
-<code>$contrasts</code>) returns it unrounded, with <code>p.value</code>
-unadjusted and <code>p.adj</code> adjusted. The 1.x table (rounded, with
-the adjusted p-value in <code>Pr(&gt;|t|)</code>) is still the first
-element, <code>[[1]]</code>.</p>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">ctrmatrix =</span> trends)</span></code></pre></div>
+<table style="width:100%;">
+<colgroup>
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Contrast</th>
+<th align="right">Estimate</th>
+<th align="right">SE</th>
+<th align="right">df</th>
+<th align="right">Lower 95%</th>
+<th align="right">Upper 95%</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Golden Rain: linear</td>
+<td align="right">150.67</td>
+<td align="right">24.30</td>
+<td align="right">45.0</td>
+<td align="right">101.73</td>
+<td align="right">199.60</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="even">
+<td align="left">Golden Rain: quadratic</td>
+<td align="right">-8.33</td>
+<td align="right">10.87</td>
+<td align="right">45.0</td>
+<td align="right">-30.22</td>
+<td align="right">13.55</td>
+<td align="right">0.447</td>
+</tr>
+<tr class="odd">
+<td align="left">Marvellous: linear</td>
+<td align="right">129.17</td>
+<td align="right">24.30</td>
+<td align="right">45.0</td>
+<td align="right">80.23</td>
+<td align="right">178.10</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="even">
+<td align="left">Marvellous: quadratic</td>
+<td align="right">-12.17</td>
+<td align="right">10.87</td>
+<td align="right">45.0</td>
+<td align="right">-34.05</td>
+<td align="right">9.72</td>
+<td align="right">0.269</td>
+</tr>
+<tr class="odd">
+<td align="left">Victory: linear</td>
+<td align="right">162.17</td>
+<td align="right">24.30</td>
+<td align="right">45.0</td>
+<td align="right">113.23</td>
+<td align="right">211.10</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="even">
+<td align="left">Victory: quadratic</td>
+<td align="right">-10.50</td>
+<td align="right">10.87</td>
+<td align="right">45.0</td>
+<td align="right">-32.38</td>
+<td align="right">11.38</td>
+<td align="right">0.339</td>
+</tr>
+</tbody>
+</table>
+<p>Degrees of freedom: Kenward-Roger.<br />
+Note: 6 contrasts tested without adjustment: some will be significant by
+chance. If they are a family, use adj = “holm” (any design) or
+“tukey”/“mvt” (all pairs).</p>
+<p>In a document the result shows its <code>pm_publish()</code> table
+(<code>print()</code> in the console gives every column);
+<code>as.data.frame()</code> (or <code>$contrasts</code>) returns it
+unrounded, with <code>p.value</code> unadjusted and <code>p.adj</code>
+adjusted. The 1.x table (rounded, with the adjusted p-value in
+<code>Pr(&gt;|t|)</code>) is still the first element,
+<code>[[1]]</code>. The advice under the table notes that six contrasts
+were tested without adjustment: planned trend contrasts are often
+reported that way; if they are a family, give <code>adj</code>
+(e.g. <code>&quot;holm&quot;</code>).</p>
 <p>Any other contrast is written by the names of the means with
 <code>specify_contrast()</code>; it refuses names that are not means of
 the term. The nitrogen effect (0.6 against 0) in Victory, and how much
@@ -479,14 +597,50 @@ it differs from the average effect in the other two varieties:</p>
 <span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="at">N_effect_Victory =</span> <span class="st">`</span><span class="at">0.6:Victory</span><span class="st">`</span> <span class="sc">-</span> <span class="st">`</span><span class="at">0:Victory</span><span class="st">`</span>,</span>
 <span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="at">N_effect_Victory_vs_others =</span> (<span class="st">`</span><span class="at">0.6:Victory</span><span class="st">`</span> <span class="sc">-</span> <span class="st">`</span><span class="at">0:Victory</span><span class="st">`</span>) <span class="sc">-</span></span>
 <span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>    ((<span class="st">`</span><span class="at">0.6:Golden Rain</span><span class="st">`</span> <span class="sc">-</span> <span class="st">`</span><span class="at">0:Golden Rain</span><span class="st">`</span>) <span class="sc">+</span> (<span class="st">`</span><span class="at">0.6:Marvellous</span><span class="st">`</span> <span class="sc">-</span> <span class="st">`</span><span class="at">0:Marvellous</span><span class="st">`</span>)) <span class="sc">/</span> <span class="dv">2</span>)</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">ctrmatrix =</span> cm)</span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt; Contrasts of &#39;N:Variety&#39; (95% limits; p.adj: none; Kenward-Roger df)</span></span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co">#&gt;                    contrast estimate std.error df statistic   p.value     p.adj</span></span>
-<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="co">#&gt;            N_effect_Victory     47.0     7.683 45    6.1174 2.090e-07 2.090e-07</span></span>
-<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt;  N_effect_Victory_vs_others      4.5     9.410 45    0.4782 6.348e-01 6.348e-01</span></span>
-<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="co">#&gt;  conf.low conf.high</span></span>
-<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co">#&gt;     31.53     62.47</span></span>
-<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="co">#&gt;    -14.45     23.45</span></span></code></pre></div>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">ctrmatrix =</span> cm)</span></code></pre></div>
+<table style="width:100%;">
+<colgroup>
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Contrast</th>
+<th align="right">Estimate</th>
+<th align="right">SE</th>
+<th align="right">df</th>
+<th align="right">Lower 95%</th>
+<th align="right">Upper 95%</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">N_effect_Victory</td>
+<td align="right">47.00</td>
+<td align="right">7.68</td>
+<td align="right">45.0</td>
+<td align="right">31.53</td>
+<td align="right">62.47</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="even">
+<td align="left">N_effect_Victory_vs_others</td>
+<td align="right">4.50</td>
+<td align="right">9.41</td>
+<td align="right">45.0</td>
+<td align="right">-14.45</td>
+<td align="right">23.45</td>
+<td align="right">0.635</td>
+</tr>
+</tbody>
+</table>
+<p>Degrees of freedom: Kenward-Roger.</p>
 </div>
 <div id="joint-tests-and-slices" class="section level2">
 <h2>Joint tests and slices</h2>
@@ -494,26 +648,116 @@ it differs from the average effect in the other two varieties:</p>
 test. With <code>by</code>, it compares the means of the term within
 each level of the <code>by</code> factor, which is SAS
 <code>LSMEANS N*Variety / SLICE=Variety</code>:</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">pm_joint</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">by =</span> <span class="st">&quot;Variety&quot;</span>)</span>
-<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="co">#&gt;       Variety df1      df2   F.ratio      p.value</span></span>
-<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="co">#&gt; 1 Golden Rain   3 45.00014 13.022765 2.969017e-06</span></span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="co">#&gt; 2  Marvellous   3 45.00014  9.952878 3.769239e-05</span></span>
-<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="co">#&gt; 3     Victory   3 45.00014 15.315709 5.256861e-07</span></span>
-<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="fu">pm_joint</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">by =</span> <span class="st">&quot;N&quot;</span>)</span>
-<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a><span class="co">#&gt;     N df1     df2   F.ratio   p.value</span></span>
-<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="co">#&gt; 1   0   2 30.2308 1.2245400 0.3080589</span></span>
-<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a><span class="co">#&gt; 2 0.2   2 30.2308 1.8814476 0.1697812</span></span>
-<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a><span class="co">#&gt; 3 0.4   2 30.2308 0.2156336 0.8072596</span></span>
-<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="co">#&gt; 4 0.6   2 30.2308 0.4010511 0.6731259</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">pm_joint</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">by =</span> <span class="st">&quot;Variety&quot;</span>)</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Variety</th>
+<th align="right">Num df</th>
+<th align="right">Den df</th>
+<th align="right">F</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Golden Rain</td>
+<td align="right">3</td>
+<td align="right">45.0</td>
+<td align="right">13.02</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="even">
+<td align="left">Marvellous</td>
+<td align="right">3</td>
+<td align="right">45.0</td>
+<td align="right">9.95</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="odd">
+<td align="left">Victory</td>
+<td align="right">3</td>
+<td align="right">45.0</td>
+<td align="right">15.32</td>
+<td align="right">&lt;0.001</td>
+</tr>
+</tbody>
+</table>
+<p>Test of equal means of N:Variety within each level of Variety.<br />
+Denominator df: Kenward-Roger.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">pm_joint</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">by =</span> <span class="st">&quot;N&quot;</span>)</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">N</th>
+<th align="right">Num df</th>
+<th align="right">Den df</th>
+<th align="right">F</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">0</td>
+<td align="right">2</td>
+<td align="right">30.2</td>
+<td align="right">1.22</td>
+<td align="right">0.308</td>
+</tr>
+<tr class="even">
+<td align="left">0.2</td>
+<td align="right">2</td>
+<td align="right">30.2</td>
+<td align="right">1.88</td>
+<td align="right">0.170</td>
+</tr>
+<tr class="odd">
+<td align="left">0.4</td>
+<td align="right">2</td>
+<td align="right">30.2</td>
+<td align="right">0.22</td>
+<td align="right">0.807</td>
+</tr>
+<tr class="even">
+<td align="left">0.6</td>
+<td align="right">2</td>
+<td align="right">30.2</td>
+<td align="right">0.40</td>
+<td align="right">0.673</td>
+</tr>
+</tbody>
+</table>
+<p>Test of equal means of N:Variety within each level of N.<br />
+Denominator df: Kenward-Roger.</p>
 <p>The first table asks whether nitrogen matters within each variety,
 the second whether the varieties differ at each nitrogen level. With
 <code>ctrmatrix</code>, the rows of any contrast matrix are tested
 together, e.g. the departure from a straight line (quadratic and cubic
 terms):</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>curv <span class="ot">&lt;-</span> <span class="fu">contrast_family</span>(K, <span class="st">&quot;poly&quot;</span>)[<span class="fu">c</span>(<span class="st">&quot;quadratic&quot;</span>, <span class="st">&quot;cubic&quot;</span>), ]</span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="fu">pm_joint</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">ctrmatrix =</span> curv)</span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="co">#&gt;   df1      df2  F.ratio   p.value</span></span>
-<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="co">#&gt; 1   2 45.00014 1.366873 0.2652818</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>curv <span class="ot">&lt;-</span> <span class="fu">contrast_family</span>(K, <span class="st">&quot;poly&quot;</span>)[<span class="fu">c</span>(<span class="st">&quot;quadratic&quot;</span>, <span class="st">&quot;cubic&quot;</span>), ]</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="fu">pm_joint</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">ctrmatrix =</span> curv)</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Term</th>
+<th align="right">Num df</th>
+<th align="right">Den df</th>
+<th align="right">F</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">N</td>
+<td align="right">2</td>
+<td align="right">45.0</td>
+<td align="right">1.37</td>
+<td align="right">0.265</td>
+</tr>
+</tbody>
+</table>
+<p>Joint test of the contrasts given over the means of N.<br />
+Denominator df: Kenward-Roger.</p>
 <p>For REML <code>lmer</code> fits the test is the Kenward–Roger F test
 (as <code>pbkrtest::KRmodcomp()</code>);
 <code>df_method = &quot;Satterthwaite&quot;</code> gives lmerTest’s test, and
@@ -521,9 +765,29 @@ terms):</p>
 <p><code>contrastmeans(..., joint = TRUE)</code> adds the same joint
 test to the t tests of the individual contrasts (and, with a
 <code>permlist</code>, a permutation p-value of the joint F):</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">ctrmatrix =</span> curv, <span class="at">joint =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>joint</span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="co">#&gt;   df1      df2  F.ratio   p.value</span></span>
-<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="co">#&gt; 1   2 45.00014 1.366873 0.2652818</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">contrastmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">ctrmatrix =</span> curv, <span class="at">joint =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>joint</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Term</th>
+<th align="right">Num df</th>
+<th align="right">Den df</th>
+<th align="right">F</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">N</td>
+<td align="right">2</td>
+<td align="right">45.0</td>
+<td align="right">1.37</td>
+<td align="right">0.265</td>
+</tr>
+</tbody>
+</table>
+<p>Joint test of the contrasts given over the means of N.<br />
+Denominator df: Kenward-Roger.</p>
 </div>
 <div id="slopes-of-a-covariate" class="section level2">
 <h2>Slopes of a covariate</h2>
@@ -531,29 +795,108 @@ test to the t tests of the individual contrasts (and, with a
 rises with it in each variety. <code>pm_slopes()</code> gives the slopes
 with standard errors, df, confidence limits and tests, and compares them
 (as <code>emmeans::emtrends()</code>):</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>fm2 <span class="ot">&lt;-</span> <span class="fu">lmer</span>(yield <span class="sc">~</span> nitro <span class="sc">*</span> Variety <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Block<span class="sc">/</span>Variety), <span class="at">data =</span> Oats)</span>
-<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="fu">pm_slopes</span>(fm2, <span class="st">&quot;nitro&quot;</span>, <span class="st">&quot;Variety&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;tukey&quot;</span>)</span>
-<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="co">#&gt; Slopes of &#39;nitro&#39; at 0.3 (95% limits; Kenward-Roger df) </span></span>
-<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a><span class="co">#&gt;      Variety estimate std.error df statistic   p.value conf.low conf.high</span></span>
-<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a><span class="co">#&gt;  Golden Rain    75.33     11.86 51     6.353 5.726e-08    51.53     99.14</span></span>
-<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a><span class="co">#&gt;   Marvellous    64.58     11.86 51     5.446 1.490e-06    40.78     88.39</span></span>
-<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a><span class="co">#&gt;      Victory    81.08     11.86 51     6.838 9.828e-09    57.28    104.89</span></span>
-<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="co">#&gt;  estimable</span></span>
-<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="co">#&gt;       TRUE</span></span>
-<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a><span class="co">#&gt;       TRUE</span></span>
-<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a><span class="co">#&gt;       TRUE</span></span>
-<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a><span class="co">#&gt; Pairwise differences of slopes (p.adj: tukey)</span></span>
-<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a><span class="co">#&gt;       level1     level2 estimate std.error df statistic p.value  p.adj conf.low</span></span>
-<span id="cb11-17"><a href="#cb11-17" tabindex="-1"></a><span class="co">#&gt;  Golden Rain Marvellous    10.75     16.77 51    0.6410  0.5244 0.7982   -22.92</span></span>
-<span id="cb11-18"><a href="#cb11-18" tabindex="-1"></a><span class="co">#&gt;  Golden Rain    Victory    -5.75     16.77 51   -0.3429  0.7331 0.9373   -39.42</span></span>
-<span id="cb11-19"><a href="#cb11-19" tabindex="-1"></a><span class="co">#&gt;   Marvellous    Victory   -16.50     16.77 51   -0.9839  0.3298 0.5903   -50.17</span></span>
-<span id="cb11-20"><a href="#cb11-20" tabindex="-1"></a><span class="co">#&gt;  conf.high adj.conf.low adj.conf.high</span></span>
-<span id="cb11-21"><a href="#cb11-21" tabindex="-1"></a><span class="co">#&gt;      44.42       -29.73         51.23</span></span>
-<span id="cb11-22"><a href="#cb11-22" tabindex="-1"></a><span class="co">#&gt;      27.92       -46.23         34.73</span></span>
-<span id="cb11-23"><a href="#cb11-23" tabindex="-1"></a><span class="co">#&gt;      17.17       -56.98         23.98</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>fm2 <span class="ot">&lt;-</span> <span class="fu">lmer</span>(yield <span class="sc">~</span> nitro <span class="sc">*</span> Variety <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Block<span class="sc">/</span>Variety), <span class="at">data =</span> Oats)</span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="fu">pm_slopes</span>(fm2, <span class="st">&quot;nitro&quot;</span>, <span class="st">&quot;Variety&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;tukey&quot;</span>)</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Variety</th>
+<th align="right">Slope</th>
+<th align="right">SE</th>
+<th align="right">df</th>
+<th align="right">Lower 95%</th>
+<th align="right">Upper 95%</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Golden Rain</td>
+<td align="right">75.33</td>
+<td align="right">11.86</td>
+<td align="right">51.0</td>
+<td align="right">51.53</td>
+<td align="right">99.14</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="even">
+<td align="left">Marvellous</td>
+<td align="right">64.58</td>
+<td align="right">11.86</td>
+<td align="right">51.0</td>
+<td align="right">40.78</td>
+<td align="right">88.39</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="odd">
+<td align="left">Victory</td>
+<td align="right">81.08</td>
+<td align="right">11.86</td>
+<td align="right">51.0</td>
+<td align="right">57.28</td>
+<td align="right">104.89</td>
+<td align="right">&lt;0.001</td>
+</tr>
+</tbody>
+</table>
+<p>Slopes of yield per unit of nitro, at nitro = 0.3.<br />
+Degrees of freedom: Kenward-Roger.</p>
+<table style="width:100%;">
+<colgroup>
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Comparison</th>
+<th align="right">Difference</th>
+<th align="right">SE</th>
+<th align="right">df</th>
+<th align="right">Lower 95%</th>
+<th align="right">Upper 95%</th>
+<th align="right">Adjusted p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Golden Rain - Marvellous</td>
+<td align="right">10.75</td>
+<td align="right">16.77</td>
+<td align="right">51.0</td>
+<td align="right">-29.73</td>
+<td align="right">51.23</td>
+<td align="right">0.798</td>
+</tr>
+<tr class="even">
+<td align="left">Golden Rain - Victory</td>
+<td align="right">-5.75</td>
+<td align="right">16.77</td>
+<td align="right">51.0</td>
+<td align="right">-46.23</td>
+<td align="right">34.73</td>
+<td align="right">0.937</td>
+</tr>
+<tr class="odd">
+<td align="left">Marvellous - Victory</td>
+<td align="right">-16.50</td>
+<td align="right">16.77</td>
+<td align="right">51.0</td>
+<td align="right">-56.98</td>
+<td align="right">23.98</td>
+<td align="right">0.590</td>
+</tr>
+</tbody>
+</table>
+<p>Differences between slopes of yield per unit of nitro, at nitro =
+0.3.<br />
+Degrees of freedom: Kenward-Roger.<br />
+p-values adjusted by ‘tukey’; the limits are simultaneous (they agree
+with the adjusted p-values).</p>
 <p>The slopes are in yield per unit of nitrogen. With
 <code>poly()</code> or spline terms the slope changes along the
 covariate; <code>at</code> sets where it is taken (the default is the
@@ -565,22 +908,43 @@ covariate’s mean).</p>
 <code>predictmeans()</code> result and their covariance matrix
 (Kenward–Roger adjusted for REML <code>lmer</code> fits), named by the
 levels. Any contrast can be computed from them:</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>pmv <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N:Variety&quot;</span>)</span>
-<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a>b <span class="ot">&lt;-</span> <span class="fu">coef</span>(pmv)</span>
-<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a>L <span class="ot">&lt;-</span> (<span class="fu">names</span>(b) <span class="sc">==</span> <span class="st">&quot;0.6:Victory&quot;</span>) <span class="sc">-</span> (<span class="fu">names</span>(b) <span class="sc">==</span> <span class="st">&quot;0.6:Golden Rain&quot;</span>)</span>
-<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="fu">c</span>(<span class="at">estimate =</span> <span class="fu">sum</span>(L <span class="sc">*</span> b), <span class="at">SE =</span> <span class="fu">sqrt</span>(<span class="fu">drop</span>(L <span class="sc">%*%</span> <span class="fu">vcov</span>(pmv) <span class="sc">%*%</span> L)))</span>
-<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="co">#&gt;  estimate        SE </span></span>
-<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="co">#&gt; -6.333333  9.715020</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>pmv <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N:Variety&quot;</span>)</span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="fu">summary</span>(pmv)</span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;N:Variety&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="co">#&gt;    N     Variety estimate std.error    df conf.low conf.high</span></span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="co">#&gt;    0 Golden Rain    80.00     9.107 16.08    60.70      99.3</span></span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="co">#&gt;    0  Marvellous    86.67     9.107 16.08    67.37     106.0</span></span>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="co">#&gt;    0     Victory    71.50     9.107 16.08    52.20      90.8</span></span>
+<span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a><span class="co">#&gt;  0.2 Golden Rain    98.50     9.107 16.08    79.20     117.8</span></span>
+<span id="cb13-11"><a href="#cb13-11" tabindex="-1"></a><span class="co">#&gt;  0.2  Marvellous   108.50     9.107 16.08    89.20     127.8</span></span>
+<span id="cb13-12"><a href="#cb13-12" tabindex="-1"></a><span class="co">#&gt;  0.2     Victory    89.67     9.107 16.08    70.37     109.0</span></span>
+<span id="cb13-13"><a href="#cb13-13" tabindex="-1"></a><span class="co">#&gt;  0.4 Golden Rain   114.67     9.107 16.08    95.37     134.0</span></span>
+<span id="cb13-14"><a href="#cb13-14" tabindex="-1"></a><span class="co">#&gt;  0.4  Marvellous   117.17     9.107 16.08    97.87     136.5</span></span>
+<span id="cb13-15"><a href="#cb13-15" tabindex="-1"></a><span class="co">#&gt;  0.4     Victory   110.83     9.107 16.08    91.54     130.1</span></span>
+<span id="cb13-16"><a href="#cb13-16" tabindex="-1"></a><span class="co">#&gt;  0.6 Golden Rain   124.83     9.107 16.08   105.53     144.1</span></span>
+<span id="cb13-17"><a href="#cb13-17" tabindex="-1"></a><span class="co">#&gt;  0.6  Marvellous   126.83     9.107 16.08   107.53     146.1</span></span>
+<span id="cb13-18"><a href="#cb13-18" tabindex="-1"></a><span class="co">#&gt;  0.6     Victory   118.50     9.107 16.08    99.20     137.8</span></span>
+<span id="cb13-19"><a href="#cb13-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb13-20"><a href="#cb13-20" tabindex="-1"></a><span class="co">#&gt; SED: min 7.683, mean 9.161, max 9.715</span></span>
+<span id="cb13-21"><a href="#cb13-21" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 15.47, mean 18.65, max 19.83</span></span>
+<span id="cb13-22"><a href="#cb13-22" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 66 pairs.</span></span>
+<span id="cb13-23"><a href="#cb13-23" tabindex="-1"></a>b <span class="ot">&lt;-</span> <span class="fu">coef</span>(pmv)</span>
+<span id="cb13-24"><a href="#cb13-24" tabindex="-1"></a>L <span class="ot">&lt;-</span> (<span class="fu">names</span>(b) <span class="sc">==</span> <span class="st">&quot;0.6:Victory&quot;</span>) <span class="sc">-</span> (<span class="fu">names</span>(b) <span class="sc">==</span> <span class="st">&quot;0.6:Golden Rain&quot;</span>)</span>
+<span id="cb13-25"><a href="#cb13-25" tabindex="-1"></a><span class="fu">c</span>(<span class="at">estimate =</span> <span class="fu">sum</span>(L <span class="sc">*</span> b), <span class="at">SE =</span> <span class="fu">sqrt</span>(<span class="fu">drop</span>(L <span class="sc">%*%</span> <span class="fu">vcov</span>(pmv) <span class="sc">%*%</span> L)))</span>
+<span id="cb13-26"><a href="#cb13-26" tabindex="-1"></a><span class="co">#&gt;  estimate        SE </span></span>
+<span id="cb13-27"><a href="#cb13-27" tabindex="-1"></a><span class="co">#&gt; -6.333333  9.715020</span></span></code></pre></div>
 <p>They also let other packages test contrasts of the means.
 marginaleffects needs the class listed first; <code>b1</code>,
 <code>b2</code>, … are the means in the order of
 <code>coef()</code>:</p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">options</span>(<span class="at">marginaleffects_model_classes =</span> <span class="st">&quot;predictmeans&quot;</span>)</span>
-<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>i <span class="ot">&lt;-</span> <span class="fu">match</span>(<span class="fu">c</span>(<span class="st">&quot;0.6:Victory&quot;</span>, <span class="st">&quot;0.6:Golden Rain&quot;</span>), <span class="fu">names</span>(b))</span>
-<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>marginaleffects<span class="sc">::</span><span class="fu">hypotheses</span>(pmv, <span class="at">hypothesis =</span> <span class="fu">sprintf</span>(<span class="st">&quot;b%d - b%d = 0&quot;</span>, i[<span class="dv">1</span>], i[<span class="dv">2</span>]))</span>
-<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="co">#&gt;  Hypothesis Estimate Std. Error      z Pr(&gt;|z|)   S 2.5 % 97.5 %</span></span>
-<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="co">#&gt;   b12-b10=0    -6.33       9.72 -0.652    0.514 1.0 -25.4   12.7</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">options</span>(<span class="at">marginaleffects_model_classes =</span> <span class="st">&quot;predictmeans&quot;</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>i <span class="ot">&lt;-</span> <span class="fu">match</span>(<span class="fu">c</span>(<span class="st">&quot;0.6:Victory&quot;</span>, <span class="st">&quot;0.6:Golden Rain&quot;</span>), <span class="fu">names</span>(b))</span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a>marginaleffects<span class="sc">::</span><span class="fu">hypotheses</span>(pmv, <span class="at">hypothesis =</span> <span class="fu">sprintf</span>(<span class="st">&quot;b%d - b%d = 0&quot;</span>, i[<span class="dv">1</span>], i[<span class="dv">2</span>]))</span>
+<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="co">#&gt;  Hypothesis Estimate Std. Error      z Pr(&gt;|z|)   S 2.5 % 97.5 %</span></span>
+<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="co">#&gt;   b12-b10=0    -6.33       9.72 -0.652    0.514 1.0 -25.4   12.7</span></span></code></pre></div>
 <p>marginaleffects uses normal-based tests; the standard error is the
 same as above.</p>
 </div>
@@ -591,17 +955,43 @@ matters in practice, give the margin with <code>equivalence</code> (a
 number <code>d</code> for the region <code>-d</code> to <code>d</code>,
 or <code>c(lower, upper)</code>). The <code>pairs</code> table then has
 <code>p.equiv</code>, the p-value of two one-sided t tests (TOST): below
-<code>level</code>, the difference lies within the margin.</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a>pe <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">equivalence =</span> <span class="dv">15</span>)</span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>pe<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;p.equiv&quot;</span>)]</span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="co">#&gt;   level1 level2   estimate std.error    p.equiv</span></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="co">#&gt; 1      0    0.2 -19.500000  4.435752 0.84211224</span></span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="co">#&gt; 2      0    0.4 -34.833333  4.435752 0.99997388</span></span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="co">#&gt; 3    0.2    0.4 -15.333333  4.435752 0.52978457</span></span>
-<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="co">#&gt; 4      0    0.6 -44.000000  4.435752 0.99999998</span></span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="co">#&gt; 5    0.2    0.6 -24.500000  4.435752 0.98116610</span></span>
-<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="co">#&gt; 6    0.4    0.6  -9.166667  4.435752 0.09757394</span></span></code></pre></div>
-<p><code>contrastmeans(..., equivalence = )</code> does the same for
+the significance level (0.05 by default), the difference lies within the
+margin.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>pe <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">equivalence =</span> <span class="dv">15</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="fu">summary</span>(pe)</span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;N&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="co">#&gt;    N estimate std.error    df conf.low conf.high</span></span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="co">#&gt;    0    79.39     7.175 6.792    62.32     96.46</span></span>
+<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="co">#&gt;  0.2    98.89     7.175 6.792    81.82    115.96</span></span>
+<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="co">#&gt;  0.4   114.22     7.175 6.792    97.15    131.29</span></span>
+<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a><span class="co">#&gt;  0.6   123.39     7.175 6.792   106.32    140.46</span></span>
+<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a><span class="co">#&gt; SED: 4.436 (equal for all pairs)</span></span>
+<span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a><span class="co">#&gt; LSD (5%): 8.934 (equal for all pairs)</span></span>
+<span id="cb15-14"><a href="#cb15-14" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 6 pairs.</span></span>
+<span id="cb15-15"><a href="#cb15-15" tabindex="-1"></a><span class="co">#&gt; Equivalence (two one-sided tests, margins -15 to 15): 0 of 6 pairs equivalent at the 5% level (p.equiv).</span></span>
+<span id="cb15-16"><a href="#cb15-16" tabindex="-1"></a><span class="co">#&gt;   contrast estimate std.error df conf.low conf.high p.equiv</span></span>
+<span id="cb15-17"><a href="#cb15-17" tabindex="-1"></a><span class="co">#&gt;    0 - 0.2  -19.500     4.436 45   -28.43  -10.5659  0.8421</span></span>
+<span id="cb15-18"><a href="#cb15-18" tabindex="-1"></a><span class="co">#&gt;    0 - 0.4  -34.833     4.436 45   -43.77  -25.8993       1</span></span>
+<span id="cb15-19"><a href="#cb15-19" tabindex="-1"></a><span class="co">#&gt;  0.2 - 0.4  -15.333     4.436 45   -24.27   -6.3993  0.5298</span></span>
+<span id="cb15-20"><a href="#cb15-20" tabindex="-1"></a><span class="co">#&gt;    0 - 0.6  -44.000     4.436 45   -52.93  -35.0659       1</span></span>
+<span id="cb15-21"><a href="#cb15-21" tabindex="-1"></a><span class="co">#&gt;  0.2 - 0.6  -24.500     4.436 45   -33.43  -15.5659  0.9812</span></span>
+<span id="cb15-22"><a href="#cb15-22" tabindex="-1"></a><span class="co">#&gt;  0.4 - 0.6   -9.167     4.436 45   -18.10   -0.2326 0.09757</span></span>
+<span id="cb15-23"><a href="#cb15-23" tabindex="-1"></a>pe<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;p.equiv&quot;</span>)]</span>
+<span id="cb15-24"><a href="#cb15-24" tabindex="-1"></a><span class="co">#&gt;   level1 level2   estimate std.error    p.equiv</span></span>
+<span id="cb15-25"><a href="#cb15-25" tabindex="-1"></a><span class="co">#&gt; 1      0    0.2 -19.500000  4.435752 0.84211224</span></span>
+<span id="cb15-26"><a href="#cb15-26" tabindex="-1"></a><span class="co">#&gt; 2      0    0.4 -34.833333  4.435752 0.99997388</span></span>
+<span id="cb15-27"><a href="#cb15-27" tabindex="-1"></a><span class="co">#&gt; 3    0.2    0.4 -15.333333  4.435752 0.52978457</span></span>
+<span id="cb15-28"><a href="#cb15-28" tabindex="-1"></a><span class="co">#&gt; 4      0    0.6 -44.000000  4.435752 0.99999998</span></span>
+<span id="cb15-29"><a href="#cb15-29" tabindex="-1"></a><span class="co">#&gt; 5    0.2    0.6 -24.500000  4.435752 0.98116610</span></span>
+<span id="cb15-30"><a href="#cb15-30" tabindex="-1"></a><span class="co">#&gt; 6    0.4    0.6  -9.166667  4.435752 0.09757394</span></span></code></pre></div>
+<p>With a margin of 15, no pair is shown to be equivalent: the closest,
+0.4 against 0.6 (difference -9.2), has <code>p.equiv</code> = 0.098. A
+large <code>p.equiv</code> does not show a difference either; that is
+the job of <code>p.value</code>.
+<code>contrastmeans(..., equivalence = )</code> does the same for
 contrasts.</p>
 </div>
 <div id="robust-and-clustered-standard-errors" class="section level2">
@@ -614,29 +1004,71 @@ for <code>lm</code>, <code>aov</code> and <code>glm</code> models, and
 <code>predictmeans()</code>, <code>contrastmeans()</code>,
 <code>pm_slopes()</code> and <code>pm_joint()</code>; the df stay the
 model’s:</p>
-<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>fl <span class="ot">&lt;-</span> <span class="fu">lm</span>(yield <span class="sc">~</span> Block <span class="sc">+</span> N <span class="sc">+</span> Variety, <span class="at">data =</span> Oats)</span>
-<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>pmh <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fl, <span class="st">&quot;N&quot;</span>, <span class="at">vcov =</span> <span class="st">&quot;HC3&quot;</span>)</span>
-<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a>pmh<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;p.value&quot;</span>)]</span>
-<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="co">#&gt;   level1 level2   estimate std.error      p.value</span></span>
-<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="co">#&gt; 1      0    0.2 -19.500000  4.864548 1.688713e-04</span></span>
-<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="co">#&gt; 2      0    0.4 -34.833333  5.500868 3.207893e-08</span></span>
-<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="co">#&gt; 3    0.2    0.4 -15.333333  5.859926 1.117925e-02</span></span>
-<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="co">#&gt; 4      0    0.6 -44.000000  5.212147 7.666905e-12</span></span>
-<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="co">#&gt; 5    0.2    0.6 -24.500000  5.589782 4.694785e-05</span></span>
-<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a><span class="co">#&gt; 6    0.4    0.6  -9.166667  6.151535 1.413395e-01</span></span>
-<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a>pmh<span class="sc">$</span>settings<span class="sc">$</span>vcov</span>
-<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a><span class="co">#&gt; [1] &quot;HC3&quot;</span></span>
-<span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a><span class="fu">contrastmeans</span>(fl, <span class="st">&quot;N&quot;</span>, <span class="at">ctrmatrix =</span> <span class="fu">rbind</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>), <span class="fu">c</span>(<span class="dv">0</span>, <span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>)), <span class="at">vcov =</span> <span class="sc">~</span> Block)</span>
-<span id="cb15-14"><a href="#cb15-14" tabindex="-1"></a><span class="co">#&gt; Contrasts of &#39;N&#39; (95% limits; p.adj: none; residual df)</span></span>
-<span id="cb15-15"><a href="#cb15-15" tabindex="-1"></a><span class="co">#&gt;    contrast estimate std.error df statistic   p.value     p.adj conf.low</span></span>
-<span id="cb15-16"><a href="#cb15-16" tabindex="-1"></a><span class="co">#&gt;  contrast 1    19.50     4.316 61     4.518 2.924e-05 2.924e-05    10.87</span></span>
-<span id="cb15-17"><a href="#cb15-17" tabindex="-1"></a><span class="co">#&gt;  contrast 2    15.33     2.572 61     5.963 1.350e-07 1.350e-07    10.19</span></span>
-<span id="cb15-18"><a href="#cb15-18" tabindex="-1"></a><span class="co">#&gt;  conf.high</span></span>
-<span id="cb15-19"><a href="#cb15-19" tabindex="-1"></a><span class="co">#&gt;      28.13</span></span>
-<span id="cb15-20"><a href="#cb15-20" tabindex="-1"></a><span class="co">#&gt;      20.48</span></span>
-<span id="cb15-21"><a href="#cb15-21" tabindex="-1"></a><span class="co">#&gt; Standard errors from the covariance given by &#39;vcov&#39; (CR1, clusters: Block).</span></span></code></pre></div>
-<p>For any model, including mixed models, <code>vcov</code> also takes a
-covariance matrix of the coefficients or a function that returns one
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>fl <span class="ot">&lt;-</span> <span class="fu">lm</span>(yield <span class="sc">~</span> Block <span class="sc">+</span> N <span class="sc">+</span> Variety, <span class="at">data =</span> Oats)</span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>pmh <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fl, <span class="st">&quot;N&quot;</span>, <span class="at">vcov =</span> <span class="st">&quot;HC3&quot;</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="fu">summary</span>(pmh)</span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;N&#39; (lm model; df: residual, covariance: HC3)</span></span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a><span class="co">#&gt;    N estimate std.error df conf.low conf.high</span></span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="co">#&gt;    0    79.39     3.129 61    73.13     85.65</span></span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a><span class="co">#&gt;  0.2    98.89     3.724 61    91.44    106.34</span></span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a><span class="co">#&gt;  0.4   114.22     4.524 61   105.18    123.27</span></span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a><span class="co">#&gt;  0.6   123.39     4.168 61   115.05    131.72</span></span>
+<span id="cb16-12"><a href="#cb16-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb16-13"><a href="#cb16-13" tabindex="-1"></a><span class="co">#&gt; SED: min 4.865, mean 5.53, max 6.152</span></span>
+<span id="cb16-14"><a href="#cb16-14" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 9.727, mean 11.06, max 12.3</span></span>
+<span id="cb16-15"><a href="#cb16-15" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 6 pairs.</span></span>
+<span id="cb16-16"><a href="#cb16-16" tabindex="-1"></a>pmh<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;p.value&quot;</span>)]</span>
+<span id="cb16-17"><a href="#cb16-17" tabindex="-1"></a><span class="co">#&gt;   level1 level2   estimate std.error      p.value</span></span>
+<span id="cb16-18"><a href="#cb16-18" tabindex="-1"></a><span class="co">#&gt; 1      0    0.2 -19.500000  4.864548 1.688713e-04</span></span>
+<span id="cb16-19"><a href="#cb16-19" tabindex="-1"></a><span class="co">#&gt; 2      0    0.4 -34.833333  5.500868 3.207893e-08</span></span>
+<span id="cb16-20"><a href="#cb16-20" tabindex="-1"></a><span class="co">#&gt; 3    0.2    0.4 -15.333333  5.859926 1.117925e-02</span></span>
+<span id="cb16-21"><a href="#cb16-21" tabindex="-1"></a><span class="co">#&gt; 4      0    0.6 -44.000000  5.212147 7.666905e-12</span></span>
+<span id="cb16-22"><a href="#cb16-22" tabindex="-1"></a><span class="co">#&gt; 5    0.2    0.6 -24.500000  5.589782 4.694785e-05</span></span>
+<span id="cb16-23"><a href="#cb16-23" tabindex="-1"></a><span class="co">#&gt; 6    0.4    0.6  -9.166667  6.151535 1.413395e-01</span></span>
+<span id="cb16-24"><a href="#cb16-24" tabindex="-1"></a>pmh<span class="sc">$</span>settings<span class="sc">$</span>vcov</span>
+<span id="cb16-25"><a href="#cb16-25" tabindex="-1"></a><span class="co">#&gt; [1] &quot;HC3&quot;</span></span>
+<span id="cb16-26"><a href="#cb16-26" tabindex="-1"></a><span class="fu">contrastmeans</span>(fl, <span class="st">&quot;N&quot;</span>, <span class="at">vcov =</span> <span class="sc">~</span> Block,</span>
+<span id="cb16-27"><a href="#cb16-27" tabindex="-1"></a>              <span class="at">ctrmatrix =</span> <span class="fu">rbind</span>(<span class="st">`</span><span class="at">0.2 - 0</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>), <span class="st">`</span><span class="at">0.4 - 0.2</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>)))</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Contrast</th>
+<th align="right">Estimate</th>
+<th align="right">SE</th>
+<th align="right">df</th>
+<th align="right">Lower 95%</th>
+<th align="right">Upper 95%</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">0.2 - 0</td>
+<td align="right">19.50</td>
+<td align="right">4.32</td>
+<td align="right">61</td>
+<td align="right">10.87</td>
+<td align="right">28.13</td>
+<td align="right">&lt;0.001</td>
+</tr>
+<tr class="even">
+<td align="left">0.4 - 0.2</td>
+<td align="right">15.33</td>
+<td align="right">2.57</td>
+<td align="right">61</td>
+<td align="right">10.19</td>
+<td align="right">20.48</td>
+<td align="right">&lt;0.001</td>
+</tr>
+</tbody>
+</table>
+<p>Degrees of freedom: residual.</p>
+<p>The rows of a contrast matrix name the contrasts in the output
+(unnamed rows print as <code>contrast 1</code>, <code>contrast 2</code>,
+…). For any model, including mixed models, <code>vcov</code> also takes
+a covariance matrix of the coefficients or a function that returns one
 (e.g. from the clubSandwich package).</p>
 </div>
 <div id="further-reading" class="section level2">
@@ -644,6 +1076,11 @@ covariance matrix of the coefficients or a function that returns one
 <ul>
 <li><code>vignette(&quot;predictmeans&quot;, package = &quot;predictmeans&quot;)</code>:
 getting started.</li>
+<li><code>vignette(&quot;response-scale&quot;, package = &quot;predictmeans&quot;)</code>:
+contrasts of GLMs and GLMMs as ratios and odds ratios.</li>
+<li><code>vignette(&quot;resampling&quot;, package = &quot;predictmeans&quot;)</code>:
+permutation p-values for pairs and contrasts
+(<code>permlist</code>).</li>
 <li><code>?contrastmeans</code>, <code>?specify_contrast</code>,
 <code>?contrast_family</code>, <code>?pm_joint</code>,
 <code>?pm_slopes</code>.</li>

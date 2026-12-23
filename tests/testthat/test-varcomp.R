@@ -6,6 +6,7 @@
 vc_oats <- function() transform(as.data.frame(nlme::Oats), nitro = factor(nitro))
 
 test_that("lmer, lme, aov with Error() and glmmTMB give the same components of a balanced split plot", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   O <- vc_oats()
   a <- varcomp(lme4::lmer(yield ~ nitro*Variety + (1|Block/Variety), data = O))
@@ -108,6 +109,7 @@ test_that("complex structures: random slopes, || terms, pdDiag, corSymm, AR(1), 
 })
 
 test_that("glmer: several grouping factors, nAGQ = 0, the same as glmmTMB", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   data(cbpp, package = "lme4")
   g <- lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), family = binomial, data = cbpp)
@@ -127,6 +129,7 @@ test_that("glmer: several grouping factors, nAGQ = 0, the same as glmmTMB", {
 })
 
 test_that("glmmTMB structured terms: variance and correlation parameters", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   data(Orthodont, package = "nlme")
   m <- glmmTMB::glmmTMB(distance ~ age + ar1(factor(age) + 0 | Subject), data = Orthodont)
@@ -182,4 +185,19 @@ test_that("edge cases: a variance at zero (Dyestuff2), crossed effects (Penicill
   d1 <- varcomp(lme4::lmer(Yield ~ 1 + (1|Batch), data = Dyestuff))
   d2 <- suppressMessages(varcomp(aov(Yield ~ 1 + Error(Batch), data = Dyestuff)))
   expect_equal(unname(as.matrix(d1)), unname(as.matrix(d2)), tolerance = 1e-4)
+})
+
+test_that("profile limits are those of confint() for each component, matched by name", {
+  skip_on_cran()
+  m <- lme4::lmer(distance ~ age * Sex + (age | Subject), data = nlme::Orthodont)
+  v <- suppressWarnings(suppressMessages(varcomp(m, ci_method = "profile")))
+  cf <- utils::getS3method("confint", "merMod")
+  arg <- if ("signames" %in% names(formals(cf))) list(signames = FALSE) else list(oldNames = FALSE)
+  pr <- suppressWarnings(suppressMessages(do.call(stats::confint, c(list(m, parm = "theta_", method = "profile"),
+                                                                     arg))))
+  expect_equal(v[["97.5 %"]][c(1, 3, 4)], unname(pr[c("sd_(Intercept)|Subject", "sd_age|Subject", "sigma"), 2]^2),
+               tolerance = 1e-3)
+  expect_equal(v[["97.5 %"]][2], unname(pr["cor_age.(Intercept)|Subject", 2]) * sqrt(v$vcov[1] * v$vcov[3]),
+               tolerance = 1e-2)
+  expect_true(all(v[["2.5 %"]] <= v$vcov & v$vcov <= v[["97.5 %"]]))
 })

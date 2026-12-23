@@ -57,6 +57,7 @@
 #' ggplot2::autoplot(sm)
 #' @export
 survmeans <- function(model, modelterm, at = NULL, times = NULL, conf_level = 0.95, data = NULL, marginal = FALSE) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields, rms (R/foreign.R)
   if (inherits(model, pm_bayes_classes)) {                # (Bayesian fits: curves for each draw, R/bayes.R)
     return(pm_bayes_survmeans(pm_bayes_wrap(model), modelterm, at, times, conf_level, marginal))
   }
@@ -93,6 +94,8 @@ survmeans <- function(model, modelterm, at = NULL, times = NULL, conf_level = 0.
                               method = res$method, model_class = class(model)[1],
                               version = as.character(utils::packageVersion("predictmeans"))))
   class(out) <- "pm_survmeans"
+  rows <- pm_health_advice(model)                 # (fit health: e.g. monotone likelihood of a Cox fit)
+  if (length(rows)) out <- pm_add_advice(out, do.call(rbind, unname(rows)))
   out
 }
 
@@ -166,13 +169,13 @@ pm_surv_aft <- function(model, nd, levs, times, z, d) {
 }
 
 #' @export
-print.pm_survmeans <- function(x, ...) {
+print.pm_survmeans <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
   s <- x$settings
   cat("Survival curves of '", s$modelterm, "' (", s$method, "); ", s$conf_level * 100, "% pointwise limits\n",
       sep = "")
   if (length(s$at)) cat("At: ", pm_surv_at_text(s$at), "\n", sep = "")
   cat("\nMedian survival time:\n")
-  print(x$medians, row.names = FALSE)
+  print(x$medians, row.names = FALSE, digits = digits)
   cat("\n(", nrow(x$curves), " rows of S(t) in $curves; autoplot() draws them)\n", sep = "")
   pm_print_advice(x)
   invisible(x)
@@ -181,9 +184,10 @@ print.pm_survmeans <- function(x, ...) {
 #' @rdname survmeans
 #' @param object A \code{survmeans()} result.
 #' @param limits Draw the pointwise limits as bands.
-#' @param \dots Not used.
+#' @param \dots Not used: an argument the method does not take stops (a misspelled one names the closest, e.g. \code{typr} for \code{type}).
 #' @exportS3Method ggplot2::autoplot pm_survmeans
 autoplot.pm_survmeans <- function(object, limits = TRUE, ...) {
+  pm_check_dots(...)
   s <- object$settings
   cv <- object$curves
   vars <- strsplit(s$modelterm, ":", fixed = TRUE)[[1]]

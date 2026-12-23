@@ -23,7 +23,8 @@
 #'   quantile residuals of a 0/1 response and refits the GLMMs; \code{"auto"} (the default) uses \code{"quantile"} for
 #'   0/1 responses and \code{"working"} otherwise. See Details.
 #' @return
-#' The \code{anova()} table of the two models with the permutation p-value in column \code{Perm-p}; for GLMMs,
+#' The \code{anova()} table of the two models with the permutation p-value in column \code{Perm-p}, of class
+#' \code{"pm_permlmer"}: \code{autoplot()} draws the permuted statistics (\code{\link{autoplot_perm}}). For GLMMs,
 #' attribute \code{"method"} says which method was used, and attribute \code{"failures"} gives the number of refits
 #' that failed and were left out (if any).
 #' @details
@@ -35,7 +36,7 @@
 #' Models with the same fixed effects (tests of random effects) are compared by the REML likelihood ratio; models
 #' with different fixed effects are first refitted by ML, so the permuted statistic is the ML likelihood ratio
 #' that \code{anova()} prints in column \code{Chisq} (before 2.0 it was the ML likelihood at the REML estimates).
-#' Check: the identity permutation gives \code{Perm-p} = 1 (\file{tests/testthat/test-permlmer.R}).
+#' Check: the identity permutation gives \code{Perm-p} = 1 (\href{https://github.com/dongwenluo/predictmeans/blob/main/tests/testthat/test-permlmer.R}{\code{tests/testthat/test-permlmer.R}}).
 #'
 #' For GLMMs (\code{glmer} or \code{glmmTMB}; since predictmeans 2.0), \code{method = "working"} does the same on the
 #' working (link) scale: \code{model0} is linearised at its fit (working response \eqn{z = \eta + (y - \mu) d\eta/d\mu},
@@ -59,7 +60,7 @@
 #'     \emph{Randomized Quantile Residuals}. Journal of Computational and Graphical Statistics, 5(3), 236-244.
 #' @seealso \code{\link{permmodels}}, \code{\link{varcomp}} (\code{test = TRUE}), \code{\link{permindex}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' ## Test random effects (99 permutations to keep the example quick;
@@ -96,6 +97,7 @@ permlmer <- function(model0, model1, nperm = 999, ncore=1, plot=FALSE, seed, per
   pm_defunct("permlmer", match.call(), strict = TRUE, formals_of = formals(sys.function()))
   pm_bayes_refuse(model0, "permlmer()")                  # (Bayesian fits: R/bayes.R)
   pm_bayes_refuse(model1, "permlmer()")
+  if (is.null(perms)) pm_check_count(nperm, "nperm")       # (R/misc.R)
   lmer0 <- model0
   lmer1 <- model1
 
@@ -213,6 +215,7 @@ permlmer <- function(model0, model1, nperm = 999, ncore=1, plot=FALSE, seed, per
   perm_p <- pm_perm_p(lrtest1, lrtest, digits = 4)
   aod <- anova(lmer0, lmer1, refit=!ref)
   aod$'Perm-p' <- c(NA, perm_p)
+  aod <- pm_permlmer_class(aod, lrtest1, lrtest, perm_p)
   if (failures > 0) attr(aod, "failures") <- failures
   if (nconv > 0) {
     attr(aod, "convergence") <- nconv
@@ -228,6 +231,14 @@ permlmer <- function(model0, model1, nperm = 999, ncore=1, plot=FALSE, seed, per
     graphics::abline(v = lrtest1, col = bp$ref, lwd = bp$ref_lwd, lty = bp$ref_lty)
   }
   return(aod)
+}
+
+## The result of permlmer(): lme4's anova table with the permuted LRTs kept for autoplot() (2026-12-09). For GLMMs
+## 'stat' names the statistic actually permuted (not the table's Chisq): R/permglmm.R.
+pm_permlmer_class <- function(aod, obs, lrt, p, resample = "permutation", stat = "LRT") {
+  attr(aod, "perm_dist") <- pm_perm_dist(obs, lrt, p, paste(rownames(aod), collapse = " vs "), stat, FALSE, resample)
+  class(aod) <- c("pm_permlmer", class(aod))
+  aod
 }
 
 ## Removed in 2.0 (they were permlmer() itself): permlmer().

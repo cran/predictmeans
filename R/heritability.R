@@ -117,6 +117,8 @@ heritability <- function(model, genotype,
   pm_bayes_refuse(model, "heritability()")                  # (Bayesian fits: R/bayes.R)
   method <- match.arg(method)
   piepho <- match.arg(piepho)
+  pm_check_count(nsim, "nsim")                             # (R/misc.R)
+  pm_check_count(nboot, "nboot", zero = TRUE)
   methods <- if (method == "all") c("standard", "cullis", "piepho", "oakey", "reliability", "simulated") else method
   if (!is.null(seed)) set.seed(seed)
   if (method == "family" && !(is.numeric(relationship) && length(relationship) == 1 && relationship > 0 &&
@@ -492,7 +494,7 @@ pm_h2_limits <- function(est, se, alpha, scale = 1) {
 }
 
 #' @exportS3Method print pm_heritability
-print.pm_heritability <- function(x, digits = 4, ...) {
+print.pm_heritability <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
   cmp <- attr(x, "components")
   if (is.null(cmp)) {                        # a subset ([ drops the attributes): a plain table
     print(structure(x, class = "data.frame"), digits = digits, row.names = FALSE)

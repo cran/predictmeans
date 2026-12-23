@@ -7,6 +7,7 @@ oats_lmer <- function() {
 }
 
 test_that("permlist works with atvar", {
+  skip_if_not_installed("lmerTest")
   m <- oats_lmer()
   perm <- suppressWarnings(permmodels(m, method = "raw", nperm = 9, ncore = 1, seed = 1))
   r <- predictmeans(m, "nitro:Variety", permlist = perm, atvar = "Variety", ncore = 1,
@@ -21,6 +22,7 @@ test_that("permlist works with atvar", {
 })
 
 test_that("a user-supplied Df is used for every pair of an lmer model", {
+  skip_if_not_installed("lmerTest")
   m <- oats_lmer()
   r <- predictmeans(m, "nitro", df_method = 20, adj = "BH", plot = FALSE)
   pv <- r$`Pairwise p-value`
@@ -50,7 +52,7 @@ test_that("factor levels containing ':' give the same results (B4)", {
     if (is.numeric(x)) { a <- attributes(x); x <- as.vector(x); if (!is.null(a[["For the Same Level of Factor"]])) attr(x, "s") <- unname(a[["For the Same Level of Factor"]]); return(x) }
     NULL
   }
-  for (args in list(list(modelterm = "nitro:Variety", pairwise = TRUE),
+  for (args in list(list(modelterm = "nitro:Variety", adj = "none"),
                     list(modelterm = "nitro:Variety", atvar = "Variety", adj = "BH"),
                     list(modelterm = "nitro:Variety", atvar = "nitro", adj = "tukey"))) {
     r1 <- expect_silent(do.call(predictmeans, c(list(m1), args, plot = FALSE)))
@@ -137,8 +139,8 @@ test_that("letters: one helper handles NA p-values overall and within atvar grou
   P <- matrix(c(1, .01, NA, .01, 1, NA, NA, NA, 1), 3, dimnames = list(c("a", "b", "c"), c("a", "b", "c")))
   L <- predictmeans:::pm_letter_groups(P, c(TRUE, TRUE, TRUE), 0.05)
   expect_true(is.na(L[["c"]]) && L[["a"]] != L[["b"]])
-  # a level alone because it is the only one with data gets "A"
-  expect_equal(unname(predictmeans:::pm_letter_groups(P, c(FALSE, TRUE, FALSE), 0.05)), c(NA, "A", NA))
+  # a level alone because it is the only one with data gets "a"
+  expect_equal(unname(predictmeans:::pm_letter_groups(P, c(FALSE, TRUE, FALSE), 0.05)), c(NA, "a", NA))
   # a level left alone by non-estimable comparisons gets NA
   P2 <- matrix(c(1, NA, NA, 1), 2, dimnames = list(c("a", "b"), c("a", "b")))
   expect_true(all(is.na(predictmeans:::pm_letter_groups(P2, c(TRUE, TRUE), 0.05))))
@@ -158,6 +160,7 @@ test_that("letters: one helper handles NA p-values overall and within atvar grou
 })
 
 test_that("trans is used for identity-link models (gaussian glm and glmmTMB)", {
+  skip_if_not_installed("glmmTMB")
   skip_on_cran()
   d <- as.data.frame(nlme::Oats)
   d$Variety <- factor(d$Variety, ordered = FALSE)
@@ -182,14 +185,15 @@ test_that("trans is used for identity-link models (gaussian glm and glmmTMB)", {
   expect_equal(tab_bin$Bk_Mean, round(plogis(tab_bin$Mean), 4), tolerance = 1e-3)
 })
 
-test_that("glmer Poisson means are counts, like glm and glmmTMB", {
+test_that("Poisson means are expected counts, not rounded to whole numbers (1.x rounded them)", {
   set.seed(3)
   dp <- expand.grid(A = factor(c("a1", "a2", "a3")), g = factor(1:6), rep = 1:3)
   dp$y <- rpois(nrow(dp), exp(1 + as.numeric(dp$A)/2 + rnorm(6, sd = 0.3)[dp$g]))
   m <- lme4::glmer(y ~ A + (1 | g), family = poisson, data = dp)
-  tab <- predictmeans(m, "A", plot = FALSE)$mean_table
-  bk <- unlist(tab[, grep("^Bk_", names(tab))])
-  expect_equal(bk, round(bk))
+  r <- predictmeans(m, "A", plot = FALSE)
+  tab <- r$mean_table
+  expect_equal(tab$Bk_Mean, round(r$means$response, 4), tolerance = 1e-8)
+  expect_false(all(tab$Bk_Mean == round(tab$Bk_Mean)))
 })
 
 test_that("back-transformed data points are shifted by the offset in trans, like the means", {
@@ -209,6 +213,7 @@ test_that("back-transformed data points are shifted by the offset in trans, like
 })
 
 test_that("clear messages for a misspelled 'adj' or a term in the wrong order or case", {
+  skip_if_not_installed("lmerTest")
   m <- oats_lmer()
   # the factors of a term in another order: the same means, rows in that order
   vn <- predictmeans(m, "Variety:nitro", plot = FALSE)$means

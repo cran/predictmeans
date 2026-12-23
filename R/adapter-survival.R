@@ -12,8 +12,13 @@
 
 ## The fixed-effect terms of a Cox model: strata(), frailty(), cluster(), tt(), ridge() and pspline() terms left out
 #' @exportS3Method NULL
-pm_fixed_terms.coxph <- function(model) {
-  tt <- stats::terms(model)
+pm_fixed_terms.coxph <- function(model) pm_surv_drop_specials(stats::terms(model))
+#' @exportS3Method NULL
+pm_fixed_terms.coxme <- function(model) {
+  pm_surv_drop_specials(stats::terms(model$formulaList$fixed, specials = c("strata", "cluster", "tt", "frailty")))
+}
+## The terms without strata(), cluster(), tt() and frailty terms (no columns of the fixed design)
+pm_surv_drop_specials <- function(tt) {
   fac <- attr(tt, "factors")
   sp <- c(unlist(attr(tt, "specials")), pm_surv_frailty_rows(tt))
   if (!length(sp) || !length(fac)) return(tt)
@@ -51,14 +56,28 @@ pm_surv_frailty_rows <- function(tt) {
 ## frailty(sparse = FALSE)): no mean can be built from them, so stop and name them
 pm_surv_supported <- function(model, cols) {
   b <- pm_coef(model)
-  miss <- setdiff(names(b)[!is.na(b)], cols)
-  if (length(miss)) {
-    stop("predictmeans handles Cox and survreg models with fixed effects, strata(), cluster and sparse frailty ",
-         "terms; the coefficients ", paste(utils::head(miss, 4), collapse = ", "), if (length(miss) > 4) ", ...",
-         " come from a term it cannot build means from (tt(), pspline(), ridge(), an interaction with strata() ",
-         "or frailty(sparse = FALSE)). Refit without it, or with the covariate as an ordinary term.", call. = FALSE)
-  }
-  invisible(TRUE)
+  pm_surv_unsupported_stop(setdiff(names(b)[!is.na(b)], cols))
+}
+
+## The same check from the formula alone, before the data are read (a tt() term makes the fit's frame the expanded
+## risk sets, which older survival versions reported as changed data; outside review 2026-12-21): tt(), pspline(),
+## ridge() and interactions with strata() named by their terms
+pm_surv_terms_check <- function(model) {
+  tt <- tryCatch(stats::terms(model), error = function(e) NULL)
+  if (is.null(tt)) return(invisible(TRUE))
+  lab <- attr(tt, "term.labels")
+  bad <- grepl("^(survival::)?(tt|pspline|ridge)\\(", lab) | (grepl("strata(", lab, fixed = TRUE) & grepl(":", lab))
+  pm_surv_unsupported_stop(lab[bad], what = "terms")
+}
+
+pm_surv_unsupported_stop <- function(miss, what = "coefficients") {
+  if (!length(miss)) return(invisible(TRUE))
+  nm <- paste0(paste(utils::head(miss, 4), collapse = ", "), if (length(miss) > 4) ", ...")
+  stop("predictmeans handles Cox and survreg models with fixed effects, strata(), cluster and sparse frailty terms; ",
+       if (what == "terms") paste0("it cannot build means from the term ", nm) else
+         paste0("the coefficients ", nm, " come from a term it cannot build means from"),
+       " (tt(), pspline(), ridge(), an interaction with strata() or frailty(sparse = FALSE)). Refit without it, or ",
+       "with the covariate as an ordinary term.", call. = FALSE)
 }
 
 ## Column means of the design of a Cox fit (coxph sets them to 0 for 0/1 columns in $means, so they are taken from
@@ -70,6 +89,25 @@ pm_surv_centre <- function(model) {
   w <- model$weights
   if (is.null(w) || length(w) != nrow(X)) w <- rep(1, nrow(X))
   colSums(X * w) / sum(w)
+}
+
+## The null space of the design of a Cox fit for the estimability check (pm_null_space()): the partial likelihood
+## ignores a constant per stratum and the rows never at risk at an event time or with weight 0 (pm_health_cox_parts(),
+## R/fit-health.R), so a level nested in a stratum, or one whose subjects all leave before the first event, is not
+## estimable (coxph() then gives NA). X: the centred design of the fit's rows.
+pm_surv_null_space <- function(model, X) {
+  mf <- tryCatch(stats::model.frame(model), error = function(e) NULL)
+  if (is.null(mf) || nrow(mf) != nrow(X)) return(pm_null_space(X))
+  cp <- pm_health_cox_parts(mf)
+  nc <- ncol(cp$const)
+  N <- pm_null_space(cbind(cp$const, as.matrix(X))[cp$risk, , drop = FALSE])
+  if (is.null(N)) return(NULL)
+  d <- attr(N, "scale")[-seq_len(nc)]
+  N <- N[-seq_len(nc), , drop = FALSE]
+  N <- N[, colSums(abs(N)) > 0, drop = FALSE]
+  if (!ncol(N)) return(NULL)
+  rownames(N) <- colnames(X)
+  structure(N, scale = stats::setNames(d, colnames(X)))
 }
 
 #' @exportS3Method pm_basis coxph
@@ -94,7 +132,32 @@ pm_basis.coxme <- function(model, newdata, contrasts = NULL, xlev = NULL, ...) {
   pm_surv_basis(model, newdata, contrasts, xlev)
 }
 #' @exportS3Method pm_contrasts coxme
-pm_contrasts.coxme <- function(model, ...) model$contrasts
+pm_contrasts.coxme <- function(model, ...) attr(pm_coxme_design(model)$X, "contrasts")
+
+## The fixed-effect design of a coxme fit rebuilt from its data (the rows complete in its fixed and random
+## variables), checked against what coxme stored. coxme keeps no contrasts, so the factors are coded by
+## options("contrasts") of now; its column means (model$means, of its own design, in the order of fixef()) and its
+## number of rows tell whether that is the fit's design. Otherwise it stops: never a design the fit did not use.
+pm_coxme_design <- function(model) {
+  t0 <- stats::terms(model$formulaList$fixed, specials = c("strata", "cluster", "tt", "frailty"))
+  vars <- unique(c(all.vars(t0), unlist(lapply(model$formulaList$random, all.vars))))
+  tt <- stats::delete.response(pm_fixed_terms(model))   # (without strata() etc.: not columns of coxme's X)
+  data <- pm_get_data(model)
+  data <- data[stats::complete.cases(data[intersect(vars, names(data))]), , drop = FALSE]
+  mf <- stats::model.frame(tt, data)
+  X0 <- stats::model.matrix(tt, mf)
+  keep <- colnames(X0) != "(Intercept)"
+  X <- structure(X0[, keep, drop = FALSE], assign = attr(X0, "assign")[keep], contrasts = attr(X0, "contrasts"))
+  k <- names(coxme::fixef(model))
+  ok <- nrow(X) == model$n[2] && all(k %in% colnames(X)) &&
+    (!length(k) || max(abs(colMeans(X[, k, drop = FALSE]) - model$means)) <= 1e-8 * max(1, abs(model$means)))
+  if (!ok) {
+    stop("This coxme fit does not match its data rebuilt here: coxme does not store the contrasts of its factors, ",
+         "and options(\"contrasts\") now (", paste(getOption("contrasts"), collapse = ", "), ") give another ",
+         "design than the fit's (or the data have changed). Set options(contrasts = ) as when fitting.", call. = FALSE)
+  }
+  list(terms = t0, tt = tt, data = data, mf = mf, X = X)
+}
 #' @exportS3Method pm_linkinv coxme
 pm_linkinv.coxme <- function(model, ...) exp
 #' @exportS3Method NULL

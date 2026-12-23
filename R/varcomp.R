@@ -60,7 +60,7 @@
 #' REML, the exact finite-sample null distribution of Crainiceanu and Ruppert (2004) is used (simulated); with
 #' other random effects present that distribution is no longer exact (in simulations it was too liberal), and
 #' the mixture is used. The mixture p-values equal SAS PROC GLIMMIX \code{COVTEST}, the likelihood ratios SAS
-#' PROC MIXED and Genstat REML (\code{tests/testthat/test-vc-test.R}). Where a p-value may be inaccurate in
+#' PROC MIXED and Genstat REML (\href{https://github.com/dongwenluo/predictmeans/blob/main/tests/testthat/test-vc-test.R}{\code{tests/testthat/test-vc-test.R}}). Where a p-value may be inaccurate in
 #' either direction (a term with fewer than 6 levels; binary data with fewer than 5 observations per level, where
 #' the Laplace approximation is poor), a warning names the rows and suggests the bootstrap.
 #'
@@ -74,7 +74,7 @@
 #' rebuilds the model). For \code{lme}, \code{gls}, \code{gam} and models without random effects
 #' \code{test = TRUE} is not available.
 #'
-#' Which method: in a simulation of seven designs (\file{dev/sim-vc-defaults.R} in the package sources) the
+#' Which method: in a simulation of seven designs (\href{https://github.com/dongwenluo/predictmeans/blob/main/dev/sim-vc-defaults.R}{\code{dev/sim-vc-defaults.R}}) the
 #' default rejected at most 4.5\% of the data sets without the component at the 5\% level: it was never
 #' liberal. For GLMMs it was conservative (binary data in clusters of four 0.5\%, Poisson 4\%, negative
 #' binomial 0\%), and there the bootstrap rejected 1.5-6\% and found 5-7\% more of the real components. Use
@@ -137,7 +137,7 @@
 #' \emph{Biometrics}, 50, 1171-1177.
 #' @seealso \code{\link{anova.semireg}}, \code{\link{R2_model}}, \code{\link{se_ranef}}, \code{\link{advice}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' Oats$nitro <- factor(Oats$nitro)
@@ -174,6 +174,7 @@ NULL
 varcomp <- function(model, ci = TRUE, conf_level = 0.95, ci_method = c("Satterthwaite", "Wald", "profile"),
                     information = c("observed", "average", "expected"), test = FALSE,
                     test_method = c("auto", "mixture", "bootstrap"), nsim = 10000, nboot = 999, ncore = 1, ...) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields (R/foreign.R)
   if (inherits(model, pm_bayes_classes)) {                 # (Bayesian fits: the draws, R/bayes.R)
     if (isTRUE(test)) stop("Tests of variance components do not apply to a Bayesian fit; its posterior is summarised.",
                            call. = FALSE)
@@ -188,14 +189,16 @@ varcomp <- function(model, ci = TRUE, conf_level = 0.95, ci_method = c("Satterth
   information <- match.arg(information)
   test_method <- match.arg(test_method)
   if (isTRUE(test)) {
+    pm_check_count(nsim, "nsim")                           # (R/misc.R)
+    if (test_method == "bootstrap") pm_check_count(nboot, "nboot")
     tab <- varcomp(model, ci = ci, conf_level = conf_level, ci_method = ci_method, information = information)
     return(pm_add_advice(pm_vc_add_tests(tab, model, test_method, nsim, nboot, ncore),
                          pm_varcomp_advice(model, tab, test = TRUE)))
   }
   tab <- pm_varcomp_fit(model, ci, level, ci_method, information)
   tab <- pm_add_advice(tab, pm_varcomp_advice(model, tab, test = FALSE))
-  # printed with its advice (print.pm_varcomp())
-  if (!is.null(attr(tab, "advice")) && !inherits(tab, "pm_varcomp")) class(tab) <- c("pm_varcomp", class(tab))
+  # printed with its advice (print.pm_varcomp()); class pm_varcomp also for autoplot() (2026-12-08)
+  if (!inherits(tab, "pm_varcomp")) class(tab) <- c("pm_varcomp", class(tab))
   tab
 }
 
@@ -274,13 +277,13 @@ pm_vc_add_tests <- function(tab, model, method, nsim, nboot = 999, ncore = 1) {
 }
 
 #' @exportS3Method print pm_varcomp
-print.pm_varcomp <- function(x, ...) {
+print.pm_varcomp <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
   tests <- attr(x, "tests")
   y <- x
   class(y) <- setdiff(class(y), "pm_varcomp")
   attr(y, "tests") <- NULL
   attr(y, "advice") <- NULL
-  print(y, ...)
+  print(y, digits = digits, ...)
   if (!is.null(tests) && nrow(tests)) {
     cat("\nTests (likelihood ratio, each row's model refitted):\n")
     for (k in seq_len(nrow(tests))) {
@@ -365,6 +368,7 @@ pm_vc_table <- function(est, V = NULL, se = NULL, type, pair = NULL, ci = "Satte
   }
   out <- round(out, 4)
   attr(out, "ci_method") <- ci
+  attr(out, "labels") <- pm_vc_labels(names(est), attr(est, "label"))   # (for tables: pm_publish())
   out
 }
 
@@ -383,7 +387,7 @@ pm_vc_delta <- function(fun, x0, Vx, ci, level, lower = NULL, upper = NULL) {
 ## rows "group.term" (variances) and "group.term_a.term_b" (covariances, a > b),
 ## by column of the lower triangle; 'diag_only' leaves the covariances out.
 pm_vc_entries <- function(mats, diag_only = NULL) {
-  est <- numeric(0); type <- character(0); pair <- list()
+  est <- numeric(0); type <- character(0); pair <- list(); label <- character(0)
   for (k in seq_along(mats)) {               # (by position: a group can have several terms)
     g <- names(mats)[k]
     M <- as.matrix(mats[[k]])
@@ -394,10 +398,28 @@ pm_vc_entries <- function(mats, diag_only = NULL) {
       nm <- paste(c(g, cn[unique(c(a, b))]), collapse = ".")
       est[nm] <- M[a, b]
       type[nm] <- if (a == b) "var" else "cov"
+      label[nm] <- if (a != b) paste0(pm_vc_group_label(g), ": cov(", cn[b], ", ", cn[a], ")") else
+        if (cn[a] == "(Intercept)") pm_vc_group_label(g) else paste0(pm_vc_group_label(g), ": ", cn[a])
       if (a != b) pair[[nm]] <- c(paste(g, cn[a], sep = "."), paste(g, cn[b], sep = "."))
     }
   }
-  structure(est, type = unname(type), pair = pair)
+  structure(est, type = unname(type), pair = pair, label = label)
+}
+
+## Labels of the components for tables (pm_publish()): made from the group and terms where they are known
+## (pm_vc_entries()), else from the name: "residual" -> "Residual", "cor.x" -> "Correlation: x", "var.x" ->
+## "Variance function: x", a group's "(Intercept)" dropped; the zero-inflation part named.
+pm_vc_group_label <- function(g) if (startsWith(g, "zi.")) paste0(substring(g, 4), " (zero inflation)") else g
+
+pm_vc_labels <- function(nm, label = NULL) {
+  out <- sub("\\.\\(Intercept\\)$", "", nm)
+  out <- sub("^cor\\.", "Correlation: ", out)
+  out <- sub("^var\\.", "Variance function: ", out)
+  out[nm %in% c("residual", "dispersion")] <- c(residual = "Residual", dispersion = "Dispersion")[nm[nm %in%
+                                                                                  c("residual", "dispersion")]]
+  known <- !is.null(label) & nm %in% names(label)
+  out[known] <- label[nm[known]]
+  stats::setNames(out, nm)
 }
 
 ## Join component vectors (each with "type" and "pair").
@@ -405,7 +427,8 @@ pm_vc_c <- function(...) {
   parts <- list(...)
   structure(unlist(lapply(parts, function(p) stats::setNames(as.numeric(p), names(p)))),
             type = unlist(lapply(parts, function(p) attr(p, "type"))),
-            pair = do.call(c, lapply(parts, function(p) attr(p, "pair"))))
+            pair = do.call(c, lapply(parts, function(p) attr(p, "pair"))),
+            label = unlist(lapply(parts, function(p) attr(p, "label"))))
 }
 
 ## Inverse of a symmetric information matrix, by its eigenvalues above 1e-8
@@ -523,12 +546,28 @@ pm_vc_glmer <- function(model, ci, level) {
 
 ## Profile-likelihood intervals of a merMod (confint()): SD intervals squared
 ## for variances, the correlation's interval times the two SDs for
-## covariances. NULL (Wald instead) when profiling fails.
+## covariances. The rows of confint() are matched to the components by name
+## (lme4 orders them sd, sd, cor, while the components are var, cov, var).
+## NULL (Satterthwaite instead) when profiling fails or a component has no row.
 pm_vc_mer_profile <- function(model, val, level) {
+  cf <- utils::getS3method("confint", "merMod")
+  nm_arg <- if ("signames" %in% names(formals(cf))) list(signames = FALSE) else list(oldNames = FALSE)
   pr <- tryCatch(suppressWarnings(suppressMessages(
-    stats::confint(model, parm = "theta_", method = "profile", level = level, oldNames = TRUE))),
+    do.call(stats::confint, c(list(model, parm = "theta_", method = "profile", level = level), nm_arg)))),
     error = function(e) NULL)
-  if (is.null(pr) || nrow(pr) != length(val)) {
+  # the confint() row of each component
+  cn <- lme4::getME(model, "cnms")
+  key <- c(residual = "sigma")
+  for (i in seq_along(cn)) {
+    g <- names(cn)[i]
+    co <- cn[[i]]
+    key[paste0(g, ".", co)] <- paste0("sd_", co, "|", g)
+    for (j in seq_along(co)) for (k in seq_len(j - 1)) {
+      key[paste0(g, ".", co[j], ".", co[k])] <- paste0("cor_", co[j], ".", co[k], "|", g)
+    }
+  }
+  row <- if (is.null(pr) || anyDuplicated(names(cn))) NA else match(key[names(val)], rownames(pr))
+  if (anyNA(row)) {
     message("Profile-likelihood intervals failed; Satterthwaite intervals instead.")
     return(NULL)
   }
@@ -536,14 +575,15 @@ pm_vc_mer_profile <- function(model, val, level) {
   pair <- attr(val, "pair")
   lower <- upper <- numeric(length(val))
   for (i in seq_along(val)) {
+    ci <- pr[row[i], ]
     if (type[i] == "var") {
-      lower[i] <- max(pr[i, 1], 0)^2
-      upper[i] <- pr[i, 2]^2
+      lower[i] <- max(ci[[1]], 0)^2
+      upper[i] <- ci[[2]]^2
     } else {
       ab <- match(pair[[names(val)[i]]], names(val))
       sdp <- sqrt(val[[ab[1]]] * val[[ab[2]]])
-      lower[i] <- pr[i, 1] * sdp
-      upper[i] <- pr[i, 2] * sdp
+      lower[i] <- ci[[1]] * sdp
+      upper[i] <- ci[[2]] * sdp
     }
   }
   list(lower = lower, upper = upper)

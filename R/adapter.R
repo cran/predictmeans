@@ -112,7 +112,7 @@
 #' As described in Details.
 #' @seealso \code{\link{Kmatrix}}, \code{\link{pm_data}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #'   library(predictmeans)
 #'   # A made-up model class that wraps lm() and has only four methods. (Methods are
@@ -155,7 +155,10 @@ pm_coef.lme <- function(model, ...) nlme::fixef(model)
 #' @exportS3Method pm_coef merMod
 pm_coef.merMod <- function(model, ...) lme4::fixef(model)
 #' @exportS3Method pm_coef glmmTMB
-pm_coef.glmmTMB <- function(model, ...) glmmTMB::fixef(model)$cond
+pm_coef.glmmTMB <- function(model, ...) {
+  pm_need_tmb()
+  glmmTMB::fixef(model)$cond
+}
 
 ## Covariance matrix of the (non-aliased) fixed-effect estimates.
 #' @export
@@ -163,7 +166,10 @@ pm_vcov <- function(model, ...) UseMethod("pm_vcov")
 #' @exportS3Method pm_vcov default
 pm_vcov.default <- function(model, ...) as.matrix(stats::vcov(model))
 #' @exportS3Method pm_vcov glmmTMB
-pm_vcov.glmmTMB <- function(model, ...) as.matrix(stats::vcov(model)$cond)
+pm_vcov.glmmTMB <- function(model, ...) {
+  pm_need_tmb()
+  as.matrix(stats::vcov(model)$cond)
+}
 
 ## Design matrix of the fixed effects for new data, with one column per
 ## coefficient (named as in pm_coef()). Kmatrix() passes the model's terms
@@ -194,6 +200,24 @@ pm_basis.gam <- function(model, newdata, exclude = NULL, lp = pm_gam_lp(model), 
 
 ## The linear predictor whose means are given for a gam with several (1 unless predictmeans(mean_type = "lp2",
 ## ...) set another, pm_gam_set_lp()).
+## The parametric (unpenalised) coefficients of a gam, and those mgcv set to 0 because the data do not identify them
+## (?mgcv::gam: "parameters that are not identifiable are set to zero"; their variance is 0). Only these columns
+## can be aliased: penalised smooth columns are identified by their penalty. For the estimability check of
+## Kmatrix() (outside review 2026-12-21: a level aliased with a covariate gave a wrong mean marked estimable).
+pm_gam_parametric <- function(model) {
+  cn <- names(model$coefficients)
+  sm <- unlist(lapply(model$smooth, function(s) seq(s$first.para, s$last.para)))
+  cn[setdiff(seq_along(cn), sm)]
+}
+pm_gam_dropped <- function(model) {
+  par <- pm_gam_parametric(model)
+  par[diag(as.matrix(model$Vp))[match(par, names(model$coefficients))] == 0 & model$coefficients[par] == 0]
+}
+## Some coefficients not identified by the data: mgcv's rank below the number of coefficients, or a zeroed one.
+pm_gam_rank_deficient <- function(model) {
+  isTRUE(model$rank < length(model$coefficients)) || length(pm_gam_dropped(model)) > 0
+}
+
 pm_gam_lp <- function(model) {
   lp <- attr(model, "pm_lp")
   if (is.null(lp)) 1L else lp
@@ -215,6 +239,17 @@ pm_gam_set_lp <- function(model, mean_type) {
   }
   attr(model, "pm_lp") <- k
   model
+}
+
+## mean_type of the front ends that only pick a linear predictor (contrastmeans(), pm_slopes(), pm_joint()): NULL
+## (the first) or "lp<k>"; any other value stops. Returns the model, tagged by pm_gam_set_lp().
+pm_lp_arg <- function(model, mean_type, fun) {
+  if (is.null(mean_type)) return(model)
+  if (!is.character(mean_type) || length(mean_type) != 1 || !grepl("^lp[0-9]+$", mean_type)) {
+    stop("In ", fun, "() 'mean_type' only picks a linear predictor of an mgcv gam with several (\"lp2\", \"lp3\", ",
+         "...); other mean types are for predictmeans() and covariatemeans().", call. = FALSE)
+  }
+  pm_gam_set_lp(model, mean_type)
 }
 
 ## The data the model was fitted to: pm_data() (R/pm-data.R) is the generic;
@@ -248,7 +283,10 @@ pm_linkinv.glm <- function(model, ...) model$family$linkinv
 #' @exportS3Method pm_linkinv glmerMod
 pm_linkinv.glmerMod <- function(model, ...) slot(model, "resp")$family$linkinv
 #' @exportS3Method pm_linkinv glmmTMB
-pm_linkinv.glmmTMB <- function(model, ...) model$modelInfo$family$linkinv
+pm_linkinv.glmmTMB <- function(model, ...) {
+  pm_need_tmb()
+  model$modelInfo$family$linkinv
+}
 ## gam with several linear predictors: the inverse link of the first, only where its scale is known and checked
 ## against predict.gam(type = "response"): twlss and gammals, whose first predictor is the log mean (gammals
 ## reports an "identity" link for it). ziplss: none (its first predictor is the log Poisson parameter; the mean of
@@ -269,7 +307,9 @@ pm_link_trans <- function(model) {
   if (is.null(f)) return(NULL)
   x <- c(-2, -0.5, 0, 0.5, 2)
   y <- tryCatch(suppressWarnings(as.numeric(f(x))), error = function(e) NULL)
-  if (isTRUE(all.equal(y, x))) NULL else f
+  if (isTRUE(all.equal(y, x))) return(NULL)
+  fam <- pm_means_family(model)
+  pm_link_attr(f, if (is.list(fam)) fam$link)     # (domain and pole of a sqrt or inverse link, R/back-transform.R)
 }
 
 ## Contrasts used to build the model matrix: the stored ones where the model
@@ -298,6 +338,7 @@ pm_fit <- function(model) if (inherits(model, "semireg")) model$semer else model
 ## R/aovlist.R); a class predictmeans has no adapter for through emmeans or
 ## marginaleffects (R/foreign.R); any other model as it is.
 pm_means_model <- function(model) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields (R/foreign.R)
   if (inherits(model, "aovlist")) return(pm_aov_carrier(model))
   if (inherits(model, pm_bayes_classes)) return(pm_bayes_wrap(model))          # (R/bayes.R)
   pm_foreign(model)

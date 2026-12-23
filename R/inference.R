@@ -404,3 +404,12 @@ pm_df_arg <- function(df_method, choices) {
   }
   list(method = match.arg(df_method, choices), Df = NULL)
 }
+
+## The Wald columns of a table of estimates: limits, statistic and p-value from the estimates, SEs and df (df Inf: z
+## tests). One layout for every coefficient and slope table (as pm_col_order(), R/tidy.R): estimate, std.error, df,
+## conf.low, conf.high, statistic, p.value ('level': 1 - the confidence level).
+pm_wald_cols <- function(est, se, df, level) {
+  crit <- stats::qt(1 - level/2, df)
+  data.frame(estimate = est, std.error = se, df = df, conf.low = est - crit * se, conf.high = est + crit * se,
+             statistic = est/se, p.value = 2 * stats::pt(-abs(est/se), df), row.names = NULL)
+}

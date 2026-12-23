@@ -88,6 +88,27 @@ pm_absorb <- function(A, changed) {
   }
 }
 
+## Letter groups aligned for printing: each letter in its own column ("a  ", " bc", "  c"), left-justified when a
+## label has characters outside the letter set. The stored letters are trimmed (R/tidy.R).
+pm_letters_align <- function(g) {
+  set <- pm_letter_set()
+  ch <- strsplit(ifelse(is.na(g), "", g), "")
+  pos <- lapply(ch, match, set)
+  if (anyNA(unlist(pos))) return(format(ifelse(is.na(g), "", g), justify = "left"))
+  w <- max(c(0L, unlist(pos)))
+  vapply(pos, function(p) { r <- rep(" ", w); r[p] <- set[p]; paste(r, collapse = "") }, "")
+}
+
+## The letters of letter groups: lowercase (a, b, c; the default since 2.0.1, as most journals print them) or
+## uppercase (1.x), from options(predictmeans.letters = "lower" / "upper"). Every letter display uses it.
+pm_letter_set <- function() {
+  o <- getOption("predictmeans.letters", "lower")
+  if (!(is.character(o) && length(o) == 1L && o %in% c("lower", "upper"))) {
+    stop("options(predictmeans.letters = ) must be \"lower\" or \"upper\".", call. = FALSE)
+  }
+  if (o == "upper") LETTERS else letters
+}
+
 multcompLetters <- function (x, compare = "<", threshold = 0.05,   # function from package 'multcompView'
                              Letters = c(letters, LETTERS, "."), reversed = FALSE)
 {
@@ -376,13 +397,13 @@ doolittle <- function(x, eps = 1e-6) {
 #' @details
 #' Kenward-Roger df that cannot be computed fall back to Satterthwaite with a warning. The Satterthwaite df equal
 #' those of \pkg{lmerTest} and the Kenward-Roger df those of \pkg{pbkrtest} (\code{"KR-expected"}) and SAS
-#' \code{DDFM=KR} (\file{tests/testthat/test-satterthwaite.R}, \file{test-kr-sas.R}).
+#' \code{DDFM=KR} (\href{https://github.com/dongwenluo/predictmeans/blob/main/tests/testthat/test-satterthwaite.R}{\code{tests/testthat/test-satterthwaite.R}}, \href{https://github.com/dongwenluo/predictmeans/blob/main/tests/testthat/test-kr-sas.R}{\code{test-kr-sas.R}}).
 #' @return A numeric vector of df, one per mean of \code{modelterm} (rows of \code{Kmatrix(model, modelterm)$K})
 #'   or per row of \code{ctrmatrix}.
 #' @seealso \code{\link{predictmeans}} (argument \code{df_method}), \code{\link{anova.lmerMod}},
 #'   \code{\link{contrastmeans}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' Oats$nitro <- factor(Oats$nitro)
@@ -399,6 +420,7 @@ NULL
 #' @export
 df_term <- function(model, modelterm, covariate=NULL, ctrmatrix=NULL, ctrnames=NULL,
                     df_method=c("Kenward-Roger", "Satterthwaite", "containment", "between-within", "KR-expected", "KR-average"), ...) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields, rms (R/foreign.R)
   pm_defunct("df_term", match.call(), strict = TRUE, formals_of = formals(sys.function()))
   pm_bayes_refuse(model, "df_term()")                    # (Bayesian fits: no df, R/bayes.R)
   pm_df_term(model, modelterm, covariate, ctrmatrix, ctrnames, type = match.arg(df_method))
@@ -408,7 +430,10 @@ df_term <- function(model, modelterm, covariate=NULL, ctrmatrix=NULL, ctrnames=N
 ## adjusted covariance already computed for 'type', is not computed again.
 pm_df_term <- function(model, modelterm, covariate=NULL, ctrmatrix=NULL, ctrnames=NULL, type=c("Kenward-Roger", "Satterthwaite", "containment", "between-within", "KR-expected", "KR-average"), vcov_adj=NULL) {
 
-  stopifnot(inherits(model, "lmerMod"))
+  if (!inherits(model, "lmerMod")) {
+    stop("df_term() takes an lmer() fit", if (inherits(model, "semireg")) " (for a semireg() fit: anova(fit) has the df)",
+         ".", call. = FALSE)
+  }
 
   type <- as.character(type)
   type <- match.arg(type)
@@ -765,7 +790,7 @@ pm_ci_mcp <- function(LL, UL, trt_n=NULL) {
     trt_n <- as.character(1:trt_len)
   }
 
-  ci_mcp_letters_0 <- rep("A", trt_len)
+  ci_mcp_letters_0 <- rep(pm_letter_set()[1], trt_len)
   names(ci_mcp_letters_0) <- trt_n
 
   results <- matrix(NA_real_, nrow = trt_len, ncol = trt_len)
@@ -788,7 +813,7 @@ pm_ci_mcp <- function(LL, UL, trt_n=NULL) {
   } else {
     rownames(results) <- colnames(results) <- trt_n
     results[lower.tri(results)] <- t(results)[lower.tri(results)]
-    ci_mcp_letters <- multcompLetters(results, Letters=LETTERS)
+    ci_mcp_letters <- multcompLetters(results, Letters = pm_letter_set())
   }
   return(ci_mcp_letters)
 }
@@ -860,14 +885,6 @@ pm_singular <- function(model) {
   isTRUE(tryCatch(lme4::isSingular(model), error = function(e) FALSE))
 }
 
-pm_note_singular <- function(model) {
-  if (isTRUE(pm_singular(model))) {
-    message("The model fit is singular (a variance component is estimated as zero, or a correlation as +-1); ",
-            "its standard errors and df treat that estimate as known (SAS: \"Estimated G matrix is not positive ",
-            "definite\"). Consider simplifying the random effects.")
-  }
-}
-
 ## glmmTMB fits with zero inflation: the means of predictmeans(),
 ## covariatemeans() and semipred() are those of the conditional (count) part,
 ## mu, not the overall mean (1 - pi) mu. Returns "conditional" (the settings
@@ -891,3 +908,15 @@ ci_mcp <- function(...) pm_defunct_fun("ci_mcp")
 ## Evaluate quietly (no warnings, no messages): for refits and fits whose
 ## notes the caller reports in its own way.
 pm_quiet <- function(expr) suppressWarnings(suppressMessages(expr))
+
+## A number of draws, permutations or simulations given by the user: one
+## positive whole number (0 too with zero = TRUE), else a stop naming the
+## argument. One check for every resampling front end (nboot = 0 gave p = 1,
+## nboot = 2.5 ran 2 draws; outside review 2026-12-21, item 7).
+pm_check_count <- function(x, name, zero = FALSE) {
+  ok <- is.numeric(x) && length(x) == 1 && !is.na(x) && is.finite(x) && x == round(x) && (x > 0 || (zero && x == 0))
+  if (!ok) stop("'", name, "' must be a ", if (zero) "whole number >= 0" else "positive whole number", ", not ",
+                paste(format(x), collapse = ", "), ".", call. = FALSE)
+  invisible(x)
+}
+

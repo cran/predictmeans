@@ -34,7 +34,7 @@
 #'   \eqn{\chi^2_0, \ldots, \chi^2_k}, exact for orthogonal blocks) or \code{"bootstrap"} (the parametric
 #'   bootstrap of \code{varcomp(test = TRUE)}, \code{nboot} draws on \code{ncore} cores). In a simulation
 #'   (\code{t2()}, \code{s(x, by = f)} and \code{pspline2d}, gaussian and Poisson, 500 data sets each; script
-#'   \code{dev/sim-semireg-joint.R} in the package sources) the mixture never rejected above the level (0.4-2.6\% at
+#'   \href{https://github.com/dongwenluo/predictmeans/blob/main/dev/sim-semireg-joint.R}{\code{dev/sim-semireg-joint.R}}) the mixture never rejected above the level (0.4-2.6\% at
 #'   5\%): it is conservative, most for Poisson fits, whose Laplace (ML) fits often put the curves at their straight
 #'   lines. Its 5\% point was a p of 0.1-0.2 for gaussian fits and 0.2-0.6 for Poisson fits. The bootstrap held its
 #'   level (4-7\% on 100 data sets) and had a little more power (0.92 against 0.87 for a difference between gaussian
@@ -64,10 +64,11 @@ anova.semireg <- function(object, type = c("III", "II", "I"), smooth = TRUE, joi
                           joint_method = c("mixture", "bootstrap"), nboot = 999L, ncore = 1L, ...) {
   type <- pm_anova_type(type[1])
   joint_method <- match.arg(joint_method)
+  if (joint_method == "bootstrap") pm_check_count(nboot, "nboot")   # (R/misc.R)
   semer <- object$semer
   fixed <- if (type == "I") pm_anova_type1(semer) else if (inherits(semer, "lmerMod"))
     pm_anova(semer, type = type, test_statistic = "F") else pm_anova(semer, type = type, test_statistic = "Chisq")
-  fixed <- pm_anova_add_advice(fixed, semer, type)
+  fixed <- pm_anova_add_advice(fixed, semer, type, health_model = object)
   sm <- NULL
   if (isTRUE(smooth)) {
     sm <- pm_sr_smooth_tests(object)
@@ -144,8 +145,8 @@ pm_sr_joint_tests <- function(object, sets, method = "mixture", nboot = 999L, nc
 }
 
 #' @exportS3Method print pm_semi_anova
-print.pm_semi_anova <- function(x, digits = 4, ...) {
-  print(x$fixed)
+print.pm_semi_anova <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
+  print(x$fixed, digits = digits)
   if (!is.null(x$smooth)) {
     cat("\nSmooth terms: likelihood ratio tests of variance = 0 (the curve is its straight-line part);\n",
         "reference: exact restricted LRT for the only random effect of a gaussian fit, otherwise 0.5 chi2(0) + ",

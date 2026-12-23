@@ -1,13 +1,14 @@
-#' Predicted Means of a Linear Model
+#' Predicted Means, Pairwise Comparisons and LSDs
 #'
 #' @description
 #' Predicted means, their standard errors (SE), standard errors of differences (SED) and least significant
 #'   differences (LSD) for \code{aov}, \code{lm}, \code{glm}, \code{gls}, \code{lme}, \code{lmer}, \code{glmer},
-#'   \code{glmmTMB}, \code{gam} and \code{semireg} fits, with pairwise comparisons and permutation tests. Plots are
-#'   drawn from the result with \code{link{autoplot.predictmeans}}; \code{link{advice}} reads the notes made for
-#'   this fit and data.
+#'   \code{glmmTMB}, \code{gam} and \code{semireg} fits (also ordinal, categorical, survival, \code{mmrm}, \code{betareg}
+#'   and Bayesian fits, and other classes through \pkg{emmeans}), with pairwise comparisons, letters and permutation
+#'   tests. Plots are drawn from the result with \code{\link{autoplot.predictmeans}}, report tables with
+#'   \code{\link{pm_publish}}; \code{\link{advice}} reads the cautions made for this fit and data.
 #' @usage
-#' predictmeans(model, modelterm, data=NULL, pairwise=NULL, atvar=NULL, adj="none",
+#' predictmeans(model, modelterm, data=NULL, adj=NULL, atvar=NULL,
 #'   conf_level=0.95, covariate=NULL, meandecr=NULL, letter_ci=FALSE, trans = I,
 #'   permlist=NULL,
 #'   ncore=1, cov_reduce=mean, exclude=NULL, vcov_adjust=TRUE,
@@ -16,7 +17,8 @@
 #'     "between-within", "KR-expected", "KR-average", "inner-outer", "residual"),
 #'   vcov=NULL,
 #'   equivalence=NULL, bias_adjust=FALSE, sigma=NULL, average=c("link", "response"),
-#'   mean_type=c("conditional", "overall", "prob", "mean_class", "prob_diff", "link"), ...)
+#'   mean_type=c("conditional", "overall", "prob", "mean_class", "prob_diff", "link"),
+#'   pairwise=NULL, ...)
 #' @param model Model object returned by \code{aov}, \code{lm}, \code{glm}, \code{MASS::polr}, \code{ordinal::clm}, \code{ordinal::clmm}, \code{VGAM::vglm} (ordinal and multinomial families), \code{nnet::multinom}, \code{gls}, \code{lme}, \code{lmer}, \code{glmer},
 #'   \code{glmmTMB} and \code{gam} (package \pkg{mgcv}), or a \code{\link{semireg}} fit. An \code{aov} model with
 #'   \code{Error()} strata is analysed by strata, as Genstat's ANOVA: each comparison uses the mean squares of the
@@ -38,29 +40,30 @@
 #'   FALSE}: unadjusted, Satterthwaite; \code{vcov()} of the result is the means' unadjusted covariance;
 #'   \code{semipred()} differences of curves, which use the smooths, keep Satterthwaite);
 #'   for generalized fits the inner-outer df of the design's strata (the GLMM default; normal-based without random
-#'   terms besides the smooths).
+#'   terms besides the smooths). A number in \code{df_method} sets the df of all means and pairs, and
+#'   \code{equivalence} adds TOST p-values; \code{vcov}, \code{permlist}, \code{exclude}, \code{data},
+#'   \code{mean_type} and other \code{df_method} values stop with a message (they do not apply).
 #' @param modelterm Name (in "quotes") for indicating which factor term's predicted mean to be calculated:
 #'   factors of the model joined by ":", e.g. "A" or "A:B". A combination of factors that is not a term of the
 #'   model can be asked for too (e.g. "A:B" for \code{y ~ A + B}): its means are the sums of the factors' effects
 #'   that the model implies (a note says so), which gives a table of predictions for every combination, also
 #'   those without data. Covariates are set with \code{covariate}.
 #' @param data The data used to fit the model; needed in some cases, e.g. when a variable is transformed in the
-#'   model formula.
-#' @param pairwise What is printed: \code{TRUE} shows the pairwise p-value matrices (t values above the diagonal)
-#'   and the letter groups; \code{FALSE} hides them; \code{NULL} (the default) shows them when comparisons are asked
-#'   for (\code{adj}, \code{atvar}, \code{permlist} or \code{letter_ci}), as before 2.0. It does not change what is
-#'   computed: the \code{pairs} table (every difference, SE, df, p-value, adjusted p-value and limits) is made
-#'   whenever comparisons are asked for, also with \code{pairwise = FALSE}, and otherwise for up to 100 means. With
-#'   more means (e.g. several hundred lines of a breeding trial) and no comparison asked for, the means, their SEs
-#'   and the SED and LSD summaries (maximum, minimum, average) are computed from the covariance of the means, without
-#'   a row per pair (300 means: about a second), and \code{pairs} is \code{NULL}; \code{pairwise = TRUE} or \code{adj}
-#'   compares all the pairs. No letter groups are made for more than 100 means.
-#'   \code{options(predictmeans.max_means = )} changes the limit of 100. (Before 2.0 the default was \code{FALSE}, and
-#'   \code{adj} or \code{atvar} turned it on.)
+#'   model formula. Without it the data are read again from the model's call or the formula's environment and
+#'   checked against the fit (every term, e.g. \code{log(x)}, \code{factor(b)}, \code{poly(x, 2)}): if they changed
+#'   after the fit, the call stops; refit, or give the fit's data here.
 #' @param atvar Factor(s) of \code{modelterm} within whose levels the pairs are compared (one or two names, or
 #'   \code{"A:B"}); each level is a family for \code{adj}, and the LSDs are those of the pairs within it.
-#' @param adj Name (in "quote") for indicating a method for adjusting p-values of pairwise comparisons. 
-#'   The choices are "none", "tukey", "holm", "hochberg", "hommel", "bonferroni", "BH", "BY", "fdr", "sidak", "scheffe"
+#' @param adj Pairwise comparisons and the method for adjusting their p-values. \code{NULL} (the default): no
+#'   comparisons asked for (\code{print()} and \code{summary()} then give the SED and LSD, no tests); a method compares the pairs and shows the p-value matrices (t values above the diagonal)
+#'   and the letter groups (\code{atvar}, \code{permlist} and \code{letter_ci} also ask for comparisons, unadjusted
+#'   unless \code{adj} is given). The \code{pairs} table (every difference, SE, df, p-value, adjusted p-value and
+#'   limits) is made whenever comparisons are asked for, and otherwise for up to 100 means. With more means (e.g.
+#'   several hundred lines of a breeding trial) and no comparison asked for, the means, their SEs and the SED and LSD
+#'   summaries (maximum, minimum, average) are computed from the covariance of the means, without a row per pair
+#'   (300 means: about a second), and \code{pairs} is \code{NULL}. No letter groups are made for more than 100 means;
+#'   \code{options(predictmeans.max_means = )} changes the limit of 100.
+#'   The methods are "none", "tukey", "holm", "hochberg", "hommel", "bonferroni", "BH", "BY", "fdr", "sidak", "scheffe"
 #'   and "mvt". "sidak", "scheffe" (rank of the family: number of means - 1) and "mvt" (single-step multivariate t, the exact
 #'   counterpart of SAS \code{ADJUST=SIMULATE}; needs package \pkg{mvtnorm}) are as in \pkg{emmeans}. Adjusted
 #'   p-values use each pair's own df (as SAS \code{ADJDFE=ROW}; SAS's default \code{ADJDFE=SOURCE} uses the df of the
@@ -70,7 +73,7 @@
 #'   permuted data set), and "westfall" the step-down max-|t| of Westfall and Young (1993), which is uniformly more
 #'   powerful; both use the correlation between the comparisons. "westfall" needs \code{permlist}; "scheffe" is not
 #'   available with it. 
-#'   The default method is "none"; letter case does not matter ("Tukey" works). Confidence limits that agree with
+#'   Letter case does not matter ("Tukey" works). Confidence limits that agree with
 #'   the adjusted p-values are in the columns \code{adj.conf.low} and \code{adj.conf.high} of \code{pairs}.
 #'   The printed LSDs go with the p-values: the SED times the critical value of the method, for the same family
 #'   of pairs (all pairs, or the pairs within a level of \code{atvar}): \emph{t} for "none", the studentized range
@@ -100,18 +103,29 @@
 #'   design, and \code{level} set their level, 0.166 by default.) The comparison intervals are in every result:
 #'   columns \code{comparison.low} and \code{comparison.high} of \code{means}, and
 #'   \code{autoplot(interval = "comparison")}.
-#' @param trans A function object for calculating the back transformed means, e.g. \code{trans=exp}. When it is
-#'   not given and the response is transformed in the model formula (\code{log(y)}, \code{log(y + c)},
-#'   \code{log10(y)}, \code{log2(y)}, \code{log1p(y)}, \code{sqrt(y)}, \code{y^p}, \code{1/y}, \code{qlogis(y)},
-#'   \code{asin(sqrt(y))}, \code{\link{pm_boxcox}(y, lambda)}, \code{pm_yeojohnson(y, lambda)}), the inverse is
-#'   used, constant included, and a message says so; \code{trans = I} keeps the model scale only. Models with a
-#'   link (\code{glm}, \code{glmer}, \code{glmmTMB}) are back-transformed with its inverse, unless \code{trans}
-#'   is given: then \code{trans} is used (with a message), and \code{trans = I} keeps the link scale, as in
-#'   \code{\link{covariatemeans}} (before 2.0 a given \code{trans} was silently replaced by the inverse link). What the
-#'   back-transformed mean is depends on the model: for a GLM the mean; for a GLMM the response of a typical
-#'   cluster (random effects at zero); for a transformed response the median of the original scale (the geometric
-#'   mean for a log). \code{bias_adjust = TRUE} gives the mean in the last two cases;
-#'   \code{settings$back_transform} and \code{summary()} say which it is.
+#' @param trans Usually not needed: the back-transformation is found from the model. For a response transformed in
+#'   the model formula (\code{log(y)}, \code{log(y + c)}, \code{log10(y)}, \code{log2(y)}, \code{log1p(y)},
+#'   \code{sqrt(y)}, \code{y^p}, \code{1/y}, \code{qlogis(y)}, \code{asin(sqrt(y))}, \code{\link{pm_boxcox}(y,
+#'   lambda)}, \code{pm_yeojohnson(y, lambda)}) it is the exact inverse, constant included (\code{log(y + 2)}:
+#'   \code{exp(x) - 2}), and a message names it; for a model with a link (\code{glm}, \code{glmer},
+#'   \code{glmmTMB}) it is the inverse link. The means then come on both scales: \code{estimate} (model scale) and
+#'   \code{response} (original scale), with \code{bias_adjust} for the mean (below). Give \code{trans} only for a
+#'   transformation predictmeans cannot see (a function, e.g. \code{trans = function(x) 10^x} for a response
+#'   transformed before fitting), or \code{trans = I} for no back-transformation. A given \code{trans} replaces
+#'   the one found: with a message for a link (before 2.0 it was silently replaced by the inverse link), with a
+#'   warning when it is not the inverse of the formula's transformation (\code{trans = exp} for \code{log(y + 2)}).
+#'
+#'   What \code{response} is: for a GLM the mean; for a GLMM the response of a typical cluster (random effects at
+#'   zero); for a transformed response the median of the response for one observation (a monotone transformation
+#'   keeps the median of the normal model scale; for \code{log(y)} also the geometric mean). \code{bias_adjust =
+#'   TRUE} gives the mean in the last two cases. For means averaged over other factors this holds for each cell:
+#'   the cells are averaged on the model scale, then back-transformed (\code{average = "response"} averages the
+#'   back-transformed cells). \code{settings$back_transform} and \code{summary()} say which it is.
+#'
+#'   Response-scale limits are the back-transformed model-scale limits, clipped to the values the response can
+#'   take (\code{sqrt(y)}, a sqrt link: not below 0); they are NA when the interval lies wholly outside those
+#'   values or contains the pole of \code{1/y}, and \code{response.std.error} is NA for a mean outside them. Odd
+#'   powers (\code{y^3}, \code{y^-1} = \code{1/y}) allow negative \code{y}.
 #' @param \dots Not used: arguments removed in 2.0 (e.g. \code{level}, \code{Df}, \code{plot}, \code{plot_args},
 #'   \code{plottitle} as an argument of its own) stop with their 2.0 spelling (see \code{vignette("migrating")});
 #'   other names are an error.
@@ -148,8 +162,8 @@
 #'   \code{over = "none"}, when they have none). Only factors whose effects the two means share are matched: with
 #'   \code{Sample_date/Farm} in the model, two dates are not matched on farms (each date has its own farm effects),
 #'   but two treatments at one date are. In simulations comparing the averages rejected 8-78\% of true
-#'   null hypotheses at the 5\% level when the other factor had an effect, the common cells 4-6\%
-#'   (\code{dev/review-defaults.md} in the package sources). \code{contrastmeans()} and \code{pm_joint()} do the same.
+#'   null hypotheses at the 5\% level when the other factor had an effect, the common cells 4-6\%.
+#'   \code{contrastmeans()} and \code{pm_joint()} do the same.
 #'   A cell is a combination of the factors of one interaction term: factors that do not interact do not make cells
 #'   together, and a combination of them without data is estimated by the (additive) model.
 #'   Confounded factors (two factors that share no term and do not occur in all combinations: a factor nested in
@@ -163,8 +177,7 @@
 #'   2.0), e.g. \code{df_method = 10}. For \code{lmer} models \code{"auto"} (the default) uses Kenward-Roger for
 #'   REML fits and Satterthwaite for ML fits. Kenward-Roger uses the observed information of the variance
 #'   parameters, as SAS PROC MIXED \code{DDFM=KR}; it stays valid with missing values, where the expected information
-#'   (\code{"KR-expected"}, as \pkg{pbkrtest} and \pkg{emmeans}) is not: in simulations (\code{dev/sim-df/} in the
-#'   package sources) F tests of repeated measures with missing values rejected 6\% of true hypotheses at the 5\%
+#'   (\code{"KR-expected"}, as \pkg{pbkrtest} and \pkg{emmeans}) is not: in simulations F tests of repeated measures with missing values rejected 6\% of true hypotheses at the 5\%
 #'   level with the observed information and 8.5\% with the expected. The two agree in balanced designs.
 #'   \code{"KR-average"} uses the average information of the REML iterations of Genstat and ASReml (Gilmour, Thompson
 #'   and Cullis 1995) and gives Genstat's REML df; Genstat's SEDs are the unadjusted ones (\code{vcov_adjust = FALSE}).
@@ -251,7 +264,8 @@
 #'   average on the link scale, then back-transform) or \code{"response"} (back-transform each cell of the reference
 #'   grid, then average with the same weights, as emmeans' \code{regrid()}: the mean of the response, e.g. a mean
 #'   count). Both change only the \code{response} columns of \code{means}; the printed tables and the \code{pairs}
-#'   stay on the link scale.
+#'   stay on the link scale. With \code{"response"}, cells that cannot be estimated (combinations that do not occur
+#'   when factors are confounded in the data) are left out of the average, with a warning, as on the link scale.
 #' @param mean_type \code{"conditional"} and \code{"overall"}: for \code{glmmTMB} fits with zero inflation
 #'   (\code{ziformula}); for other models the two are the same and the argument is ignored. \code{"conditional"} (default): the means of the count part,
 #'   \eqn{\mu}. \code{"overall"}: the overall means \eqn{(1 - \pi)\mu} (\eqn{\pi} the probability of an extra zero),
@@ -300,6 +314,9 @@
 #'   are averaged over the other factors of the model on the probability scale (as emmeans), SEs by the delta
 #'   method, z tests. Other functions (\code{contrastmeans()}, \code{covariatemeans()}, \code{Kmatrix()}, ...)
 #'   stop for these fits.
+#' @param pairwise Deprecated: \code{adj} asks for the comparisons. \code{TRUE} is \code{adj = "none"}
+#'   when no \code{adj} is given; \code{FALSE} hides the p-value matrices and letters of comparisons asked for by
+#'   \code{atvar} or \code{permlist}. Gives a message once per session.
 #' @section Covariates aliased with a factor:
 #' A covariate that takes one value within each level of a factor (a site mean, a block-level measurement) is
 #' aliased with that factor: in \code{lm(ht ~ site + sitemean * seedlot)} the coefficient of \code{sitemean} is
@@ -322,15 +339,24 @@
 #' \item{Predicted Means}{A table of predicted means.}
 #'  \item{Standard Error of Means}{A table of standard errors of predicted means.}
 #'  \item{Standard Error of Differences}{Standard errors of differences between predicted means.}
-#'  \item{LSD}{Least significant differences between predicted means (maximum, minimum and average), with the
-#'  critical value that goes with \code{adj} (see there); attribute \code{"Note"} says when they are adjusted,
-#'  or why not.}
-#'  \item{Pairwise p-value}{Only when the pairs are displayed (see \code{pairwise}): a matrix with t values above
+#'  \item{LSD}{Least significant differences between predicted means (maximum, minimum and average) over the
+#'  pairs compared: each pair's SED times its own critical value, which goes with \code{adj} (see there) and the
+#'  pair's df (\code{pairs$lsd}, or the half-width of \code{adj.conf.low}, \code{adj.conf.high}); attribute
+#'  \code{"Degree of freedom"} the pairs' df (a range when they differ, Kenward-Roger or Satterthwaite; without a
+#'  pairs table, more than 100 means and no comparison asked for, t at the mean df of the pairs);
+#'  \code{"Note"} says when they are adjusted, or why not; \code{"For the Same Level of Factor"} the same over the
+#'  pairs that share a level of each factor, and with \code{atvar} \code{"Within levels of atvar"} instead, by
+#'  level.}
+#'  \item{Pairwise p-value}{Only when comparisons are asked for (see \code{adj}): a matrix with t values above
 #'  the diagonal and p-values (adjusted by \code{adj}) below it; with \code{atvar} one matrix per level of
 #'  \code{atvar}, named by the level.}
 #'  \item{mean_table}{The means with SE, df and confidence limits (and letters when pairs are compared); for
 #'  back-transformed means also the response-scale means and limits.}
-#'  \item{p_valueMatrix}{Only when the pairs are displayed: the p-value matrix of the letters.}
+#'  \item{p_valueMatrix}{Only when comparisons are asked for: the p-value matrix of the letters.}
+#'  The columns of \code{means} and \code{pairs} are in one order in every front end: the keys (with \code{atvar} its
+#'  factors first), the model-scale statistics, each back-transformed block whole (\code{response} with its SE and
+#'  limits; \code{ratio}, ...), then the letters and bookkeeping (\code{group}, \code{n}, \code{estimable},
+#'  \code{p.method}).
 #'  \item{means}{A data frame with one row per predicted mean and fixed column names: the factor (and covariate)
 #'  columns, \code{over} (only when some mean averages over empty cells: the cells it averages, e.g.
 #'  \code{"N 0, 0.2, 0.4"}; NA for the means over all their cells), \code{estimate}, \code{std.error}, \code{df},
@@ -342,35 +368,43 @@
 #'  no interval around it can show); when the means are
 #'  back-transformed also \code{response}, \code{response.std.error} (delta method, as \pkg{emmeans} with
 #'  \code{type = "response"}), \code{response.conf.low} and \code{response.conf.high}; \code{group}
-#'  (letters, when pairwise comparisons are made), \code{n} (number of observations) and \code{estimable}. Values are
+#'  (letters, when pairwise comparisons are made, without padding spaces: lowercase a, b, c; \code{options(predictmeans.letters = "upper")}
+#'  gives A, B, C as before 2.0.1; when a factor of \code{modelterm} is itself named \code{group}, the letters are in
+#'  \code{.group}), \code{n} (number of observations) and \code{estimable}. Values are
 #'  not rounded. Also returned by \code{tidy()} and \code{as.data.frame()}.}
 #'  \item{pairs}{A data frame with one row per pairwise comparison (\code{NULL} with one mean, or with more than
-#'  100 means when no comparison was asked for; see \code{pairwise}): \code{level1}, \code{level2}, \code{by} (the
-#'  level of \code{atvar}, when given; \code{NA} for pairs across levels), \code{estimate} (mean of \code{level1}
-#'  minus mean of \code{level2}), \code{std.error}, \code{df}, \code{statistic} (t), \code{p.value}, \code{p.adj}
-#'  (adjusted by \code{adj}, within each level of \code{atvar} when given), \code{p.equiv} (with
-#'  \code{equivalence}: the TOST p-value), \code{conf.low} and \code{conf.high} (limits of
-#'  each difference at \code{conf_level}, not adjusted), \code{lsd} (the half-width of those limits),
-#'  \code{adj.conf.low} and \code{adj.conf.high} (simultaneous limits within each family, which exclude 0 exactly
-#'  when \code{p.adj} is below \code{1 - conf_level}, as SAS \code{AdjLower} and \code{AdjUpper} and \pkg{emmeans}; for
-#'  \code{adj} "tukey" (each pair's own df, as SAS \code{ADJDFE=ROW}), "bonferroni", "sidak", "scheffe" and "mvt";
-#'  the step-down and false discovery rate methods have none) and \code{p.method}; with \code{permlist}
+#'  100 means when no comparison was asked for; see \code{adj}): \code{by} (the level of \code{atvar}, when given;
+#'  only the pairs within a level, the families, are listed), \code{contrast} (\code{"A:L - B:L"}; within a level of
+#'  \code{atvar} without its factors, \code{"A - B"}), \code{level1}, \code{level2}, \code{estimate} (mean of \code{level1}
+#'  minus mean of \code{level2}), \code{std.error}, \code{df}, \code{conf.low} and \code{conf.high} (limits of
+#'  each difference at \code{conf_level}, not adjusted), \code{adj.conf.low} and \code{adj.conf.high} (simultaneous
+#'  limits within each family, which exclude 0 exactly when \code{p.adj} is below \code{1 - conf_level}, as SAS
+#'  \code{AdjLower} and \code{AdjUpper} and \pkg{emmeans}; for \code{adj} "tukey" (each pair's own df, as SAS
+#'  \code{ADJDFE=ROW}), "bonferroni", "sidak", "scheffe" and "mvt"; the step-down and false discovery rate methods
+#'  have none), \code{statistic} (t), \code{p.value}, \code{p.adj} (adjusted by \code{adj}, within each level of
+#'  \code{atvar} when given), \code{p.equiv} (with \code{equivalence}: the TOST p-value), \code{lsd} (the
+#'  half-width of the unadjusted limits) and \code{p.method} (the estimate with its limits first, then its test); with \code{permlist}
 #'  the limits are permutation-t limits (estimate +- c SE, c the critical value of the permutation test), and the
 #'  adjusted limits use the permutation distribution of the family's largest |t| ("tukey", "mvt", "westfall") or
 #'  each pair's at level/m ("bonferroni", "sidak"); for a log
 #'  link or \code{trans = exp} also \code{ratio} (of the back-transformed means, \code{exp(estimate)}),
-#'  \code{ratio.conf.low} and \code{ratio.conf.high}, and for a logit link \code{odds.ratio} with its limits.}
-#'  \item{settings}{A list with the options used: model term, significance level, adjustment method, \code{atvar},
+#'  \code{ratio.std.error} (delta method, as emmeans), \code{ratio.conf.low}, \code{ratio.conf.high} and, with
+#'  simultaneous limits, \code{ratio.adj.conf.low}, \code{ratio.adj.conf.high} (\code{exp()} of the model-scale
+#'  limits); for a logit link \code{odds.ratio}, Cox models \code{hazard.ratio}, survreg \code{time.ratio}, each with
+#'  the same columns.}
+#'  \item{settings}{A list with the options used: model term, significance level, adjustment method, \code{compare} (comparisons asked
+#'  for: \code{adj}, \code{atvar}, \code{permlist}, \code{letter_ci} or \code{equivalence}), \code{letter_ci}, \code{atvar},
 #'  degrees-of-freedom method, \code{vcov_adjust}, \code{vcov} (\code{"model"}, \code{"HC3"}, ...), \code{source} (where
 #'  the basis comes from: \code{"model"}, or \code{"emmeans"} / \code{"marginaleffects"} for a class without an
 #'  adapter, see \code{\link{pm_coef}}), \code{singular} (a
-#'  singular lmer/glmer fit; a message says so too), number of permutations, covariate values, model class and
+#'  singular lmer/glmer fit; advice \code{singular_fit} says so too), number of permutations, covariate values, model class and
 #'  package version; \code{comparison}, the comparison intervals: the multiplier \code{mult} of the SE, its
 #'  confidence level, the number of pairs and how many of them are judged differently by their own tests, from the
 #'  means shown (\code{disagree}; 0 and \code{exact = TRUE} when all SEDs are equal), and \code{left_out}, the means
 #'  over empty cells that have none.}
-#'  The result has class \code{c("predictmeans", "pdmlist")}. Printing shows the legacy tables;
-#'  the \code{means}, \code{pairs} and \code{settings} elements are not printed. Plots come from
+#'  The result has class \code{c("predictmeans", "pdmlist")}. \code{print()} shows the \code{means} table with a
+#'  footer (number of pairs, SED, LSD, adjustment), \code{summary()} adds the \code{pairs} table, and
+#'  \code{print(x, legacy = TRUE)} the 1.x tables (see \code{\link{autoplot.predictmeans}}). Plots come from
 #'  \code{autoplot()}; notes for this fit are in \code{attr(, "advice")}, read with \code{\link{advice}}.
 #' @seealso \code{\link{autoplot.predictmeans}}, \code{\link{tidy.predictmeans}}, \code{\link{advice}},
 #'   \code{\link{pm_check}}, \code{\link{contrastmeans}}, \code{\link{pm_joint}}, \code{\link{covariatemeans}}
@@ -386,8 +420,8 @@
 #'   
 #'   For \code{predictmeans} function, it is assumed that methods \code{coef}, \code{vcov}, \code{model.matrix}, \code{model.frame} and \code{terms} are available for \code{model}.
 #' @references
-#' Torsten Hothorn, Frank Bretz and Peter Westfall (2008),
-#'     \emph{Simultaneous Inference in General Parametric Models. Biometrical}, Journal 50(3), 346--363.
+#' Hothorn, T., Bretz, F. and Westfall, P. (2008), \emph{Simultaneous inference in general parametric models},
+#'   Biometrical Journal, 50(3), 346--363.
 #'   
 #' 	Gilmour, A. R., Thompson, R. and Cullis, B. R. (1995), \emph{Average information REML: an efficient algorithm for
 #' 	variance parameter estimation in linear mixed models}, Biometrics, 51(4), 1440-1450.
@@ -395,8 +429,8 @@
 #' 	Welham, S., Cullis, B., Gogel, B., Gilmour, A., & Thompson, R. (2004),
 #' 	\emph{Prediction in linear mixed models}, Australian and New Zealand Journal of Statistics, 46(3), 325-347. 
 #' 	
-#' 	Vanessa, C. (05 October 2022),
-#' 	\emph{Confidence tricks: the 83.4\% confidence interval for comparing means}, https://vsni.co.uk/blogs/confidence_trick.
+#' 	Cave, V. (2022), \emph{Confidence tricks: the 83.4\% confidence interval for comparing means}, VSNi blog,
+#' 	\url{https://vsni.co.uk/confidence-tricks-the-83-4-confidence-interval-for-comparing-means/}.
 #' 
 #' 	Maghsoodloo, S. and Huang, C.-Y. (2010), \emph{Comparing the overlapping of two independent confidence intervals
 #' 	with a single confidence interval for two normal population parameters}, Journal of Statistical Planning and
@@ -411,19 +445,20 @@
 #' 	Afshartous, D. and Preston, R. A. (2010), \emph{Confidence intervals for dependent data: equating non-overlap
 #' 	with statistical significance}, Computational Statistics and Data Analysis, 54(10), 2296-2305.
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #'   library(predictmeans)
 #'   Oats$nitro <- factor(Oats$nitro)
 #'   fm <- lmer(yield ~ nitro*Variety + (1|Block/Variety), data=Oats)
 #'   ## The results as tables (columns described under Value)
 #'   pm <- predictmeans(fm, "nitro")
+#'   summary(pm)
 #'   pm$means
 #'   pm$pairs
 #'   pm$settings
-#'   summary(pm)
 #'   ## Means within each variety, Tukey-adjusted pairs; plots from the result
 #'   predictout <- predictmeans(fm, "nitro:Variety", atvar="Variety", adj="tukey")
+#'   summary(predictout)
 #'   names(predictout)
 #'   ggplot2::autoplot(predictout)                   # means, one LSD bar per variety
 #'   ggplot2::autoplot(predictout, type = "bar")
@@ -434,15 +469,21 @@
 NULL
 
 #' @export
-predictmeans <- function (model, modelterm, data=NULL, pairwise=NULL, atvar=NULL, adj="none", conf_level=0.95,
+predictmeans <- function (model, modelterm, data=NULL, adj=NULL, atvar=NULL, conf_level=0.95,
                           covariate=NULL, meandecr=NULL, letter_ci=FALSE, trans = I,
                           permlist=NULL, ncore=1, cov_reduce=mean, exclude=NULL, vcov_adjust=TRUE,
                           weights=c("equal", "proportional", "outer", "cells", "flat"),
                           df_method=c("auto", "Kenward-Roger", "Satterthwaite", "containment", "between-within", "KR-expected", "KR-average", "inner-outer", "residual"), vcov=NULL,
                           equivalence=NULL, bias_adjust=FALSE, sigma=NULL, average=c("link", "response"),
-                          mean_type=c("conditional", "overall", "prob", "mean_class", "prob_diff", "link"), ...) {
+                          mean_type=c("conditional", "overall", "prob", "mean_class", "prob_diff", "link"),
+                          pairwise=NULL, ...) {
   # arguments removed in 2.0 stop with their 2.0 spelling (R/defunct.R)
   pm_defunct("predictmeans", match.call(), strict = TRUE, formals_of = formals(sys.function()))
+  # (1.x order: 'adj' was the 6th argument, now the 4th; a method name in 'conf_level' is that call)
+  if (is.character(conf_level)) {
+    stop("'conf_level' must be one number between 0 and 1, not \"", conf_level[1], "\": 'adj' is now the 4th ",
+         "argument (the 6th in 1.x); name it, e.g. adj = \"", conf_level[1], "\".", call. = FALSE)
+  }
   level <- pm_conf_alpha(conf_level)
   average <- match.arg(average)
   mean_type_default <- missing(mean_type)
@@ -453,7 +494,6 @@ predictmeans <- function (model, modelterm, data=NULL, pairwise=NULL, atvar=NULL
   }
   mean_type <- match.arg(mean_type)
   pm_equiv_margins(equivalence)                  # check early
-  pm_note_singular(model)
 
   ## Bias output towards fixed notation. See ?options for more info
   op <- options(scipen = 6)
@@ -473,10 +513,26 @@ predictmeans <- function (model, modelterm, data=NULL, pairwise=NULL, atvar=NULL
       stop("average = \"response\" is not yet available for semireg() fits; use semipred() for curves on the ",
            "response scale.", call. = FALSE)
     }
+    aa <- pm_adj_args(adj, pairwise)
     # (before: trans, bias_adjust and sigma were ignored for semireg fits without a word; review of block 3)
-    return(pm_semireg_means(model, modelterm, covariate = covariate, level = level, adj = adj, atvar = atvar,
+    # every other option is used or refused, never ignored (2026-12-10, outside review F02)
+    dfa <- pm_df_arg(df_method, eval(formals(sys.function())$df_method))
+    pm_route_check("semireg() fits", list(
+      vcov = if (!is.null(vcov)) "their means use the fit's covariance (with the smoothing-parameter correction)",
+      permlist = if (!is.null(permlist)) "use permmodels() on a model without smooths, or semipred(contr = ) to compare curves",
+      exclude = if (!is.null(exclude)) "the smooths are part of the means; give the covariate values in 'covariate'",
+      data = if (!is.null(data)) "the fit's own data are used",
+      mean_type = if (!mean_type_default && !identical(mean_type, "conditional"))
+        "the means are on the linear predictor, with 'trans' for the response scale",
+      df_method = if (is.null(dfa$Df) && dfa$method != "auto") paste0(
+        "they have their own rule (Kenward-Roger pairs, Satterthwaite means); give a number for fixed df")),
+      warn = list(meandecr = if (!is.null(meandecr)) "the means keep the order of the levels",
+                  letter_ci = if (!isFALSE(letter_ci)) "no comparison intervals are drawn for them"))
+    return(pm_semireg_means(model, modelterm, covariate = covariate, level = level,
+                            adj = if (is.null(aa$adj)) "none" else aa$adj, atvar = atvar,
                             vcov_adjust = vcov_adjust, trans = if (missing(trans)) NULL else trans,
-                            bias_adjust = bias_adjust, sigma = sigma, cov_reduce = cov_reduce))
+                            bias_adjust = bias_adjust, sigma = sigma, cov_reduce = cov_reduce,
+                            df = dfa$Df, equivalence = equivalence, compare = isTRUE(aa$given) || !is.null(atvar)))
   }
 
   weights <- match.arg(weights)
@@ -484,7 +540,7 @@ predictmeans <- function (model, modelterm, data=NULL, pairwise=NULL, atvar=NULL
 
   # The stages (R/predictmeans-stages.R): each takes the results of those
   # before it and returns a named list.
-  if (inherits(model, "MCMCglmm") && is.data.frame(data)) attr(model, "pm_data") <- data   # (R/bayes.R)
+  model <- pm_attach_fit_rows(model, data)     # (the user's data travel with the fit; R/utils-refit.R)
   opt <- pm_setup(list(model = model, modelterm = modelterm, data = data, pairwise = pairwise, atvar = atvar,
                        adj = adj, Df = dfa$Df, level = level, covariate = covariate, meandecr = meandecr,
                        letter_ci = letter_ci, trans = trans, trans_default = missing(trans),
@@ -508,3 +564,21 @@ predictmeans <- function (model, modelterm, data=NULL, pairwise=NULL, atvar=NULL
   }
   res
 }
+
+## Options a special route (semireg fits, ...) cannot use: 'stop' and 'warn' are named lists, one entry per
+## option the user gave (NULL entries: not given or usable), each the reason or what to do instead. Statistical
+## options stop, display options warn; none is ignored without a word (2026-12-10, outside review F02).
+pm_route_check <- function(route, stop = list(), warn = list()) {
+  stop <- Filter(Negate(is.null), stop)
+  warn <- Filter(Negate(is.null), warn)
+  if (length(stop)) {
+    base::stop(paste0("'", names(stop), "' is not available for ", route, ": ", unlist(stop), ".", collapse = " "),
+               call. = FALSE)
+  }
+  if (length(warn)) {
+    warning(paste0("'", names(warn), "' is ignored for ", route, ": ", unlist(warn), ".", collapse = " "),
+            call. = FALSE)
+  }
+  invisible(TRUE)
+}
+

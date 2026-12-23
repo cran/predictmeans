@@ -7,10 +7,12 @@
 pm_joint(model, modelterm, by = NULL, ctrmatrix = NULL,
          df_method = c("auto", "Kenward-Roger", "Satterthwaite", "containment",
            "between-within", "KR-expected", "KR-average", "inner-outer", "residual"),
-         weights = c("equal", "proportional", "outer", "cells", "flat"), vcov = NULL)
+         weights = c("equal", "proportional", "outer", "cells", "flat"), vcov = NULL,
+         advice = TRUE, mean_type = NULL)
 }
 \arguments{
-\item{model}{A fitted model, as for \code{\link{predictmeans}}.}
+\item{model}{A fitted model, as for \code{\link{predictmeans}}; not a \code{\link{semireg}} fit (use
+\code{anova()} of the fit).}
 
 \item{modelterm}{Name (in "quotes") of the model term whose means are compared, e.g. \code{"nitro:Variety"}.}
 
@@ -28,10 +30,19 @@ denominator df (see Details).}
 
 \item{vcov}{Optional covariance of the coefficients, as in \code{\link{predictmeans}}: the F statistic is then
 the Wald F with this covariance, and the denominator df those of the model's own test.}
+
+\item{mean_type}{For an mgcv gam with several linear predictors: \code{"lp2"}, ... tests the means of that
+predictor (as in \code{\link{predictmeans}}); \code{NULL} (the default) the first.}
+
+\item{advice}{Attach the advice on the fit and the tests (\code{\link{advice}()}); \code{FALSE} skips it (used
+by \code{contrastmeans(joint = TRUE)}, whose own advice covers the fit).}
 }
 \value{
-A data frame with one row per test: the \code{by} levels (if any), \code{df1}, \code{df2}, \code{F.ratio} and
-\code{p.value}. Attribute \code{"df_method"} says how \code{df2} was found.
+A data frame (class \code{"pm_joint"}) with one row per test: the \code{by} levels (if any), \code{df1},
+\code{df2}, \code{statistic} (the F ratio; \code{$F.ratio}, its name before 2.0.3, still reads it) and
+\code{p.value}. Attribute \code{"df_method"} says how \code{df2} was found,
+\code{"modelterm"} and \code{"hypothesis"} (\code{"equal means"} or \code{"contrasts"}) what was tested;
+\code{\link{advice}()} reads the cautions on the fit and the tests (printed below the table).
 }
 \description{
 F tests of sets of contrasts among the predicted means of a model term. With \code{by}, the means of the term are
@@ -68,7 +79,7 @@ Cornelius 1996), and with this basis they equal SAS's.
 }
 \section{Bayesian fits}{
 
-For \code{brmsfit} and \code{stanreg} fits (see \code{\link{pm_draws}}) there is no F test: each set of contrasts
+For \code{brmsfit}, \code{stanreg} and \code{MCMCglmm} fits (see \code{\link{pm_draws}}) there is no F test: each set of contrasts
 gets the posterior region through 0. \code{d2} is the Mahalanobis distance of 0 from the posterior mean of the
 contrasts (in their posterior covariance) and \code{p.contour} = (b + 1) / (S + 1), b of the S draws at least as
 far from the posterior mean as 0 (Box and Tiao's contour probability; at least 1 / (S + 1)): small when 0 lies
@@ -96,5 +107,5 @@ Kenward, M. G. and Roger, J. H. (1997), Small sample inference for fixed effects
 \code{\link{contrastmeans}}, \code{\link{contrast_family}}, \code{\link{predictmeans}}
 }
 \author{
-Dongwen Luo, Siva Ganesh and John Koolaard
+Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 }

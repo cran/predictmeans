@@ -361,7 +361,14 @@ ratio</strong>.</li>
 <p>The response-scale standard error comes from the delta method, as
 emmeans gives with <code>type = &quot;response&quot;</code>. The confidence limits
 are the back-transformed link-scale limits, so they are not symmetric
-around the mean.</p>
+around the mean; they are clipped to the values the response can take (a
+square root’s lower limit is at least 0), and are <code>NA</code>, with
+a message, when the link-scale interval lies outside those values or,
+for <code>1/y</code>, contains 0. Report the link-scale limits in that
+case. <code>settings$back_transform</code> says what the
+back-transformed numbers are (the inverse link or <code>trans</code>,
+and whether a median, a typical unit’s mean or a bias-adjusted
+mean).</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(predictmeans)</span></code></pre></div>
 <div id="binomial-glm-probabilities-and-odds-ratios" class="section level2">
 <h2>Binomial GLM: probabilities and odds ratios</h2>
@@ -370,19 +377,63 @@ around the mean.</p>
 doses.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">data</span>(Drug)</span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>fm_drug <span class="ot">&lt;-</span> <span class="fu">glm</span>(<span class="fu">cbind</span>(R, N <span class="sc">-</span> R) <span class="sc">~</span> Drug <span class="sc">+</span> log10Dose, <span class="at">family =</span> binomial, <span class="at">data =</span> Drug)</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>pm_drug <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_drug, <span class="st">&quot;Drug&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>pm_drug<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Drug&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.std.error&quot;</span>,</span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>                  <span class="st">&quot;response.conf.low&quot;</span>, <span class="st">&quot;response.conf.high&quot;</span>)]</span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co">#&gt;          Drug   estimate  response response.std.error response.conf.low</span></span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="co">#&gt; 1    Morphine  0.1739917 0.5433885         0.03034579         0.4835759</span></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co">#&gt; 2     Amidone  0.5660805 0.6378583         0.03166332         0.5738120</span></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt; 3 Phenadoxone  2.4185555 0.9182314         0.01536127         0.8826288</span></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt; 4   Pethidine -1.7574624 0.1471084         0.02125403         0.1101238</span></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt;   response.conf.high</span></span>
-<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt; 1          0.6019756</span></span>
-<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; 2          0.6973562</span></span>
-<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; 3          0.9437231</span></span>
-<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt; 4          0.1938091</span></span></code></pre></div>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>pm_drug <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_drug, <span class="st">&quot;Drug&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="fu">summary</span>(pm_drug)</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;Drug&#39; (glm model; df: asymptotic (z))</span></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co">#&gt;         Drug estimate std.error  df conf.low conf.high response</span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt;     Morphine   0.1740    0.1223 Inf -0.06572    0.4137   0.5434</span></span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt;      Amidone   0.5661    0.1371 Inf  0.29742    0.8347   0.6379</span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt;  Phenadoxone   2.4186    0.2046 Inf  2.01756    2.8196   0.9182</span></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt;    Pethidine  -1.7575    0.1694 Inf -2.08948   -1.4255   0.1471</span></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt;  response.std.error response.conf.low response.conf.high group</span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt;             0.03035            0.4836             0.6020  a   </span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt;             0.03166            0.5738             0.6974   b  </span></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt;             0.01536            0.8826             0.9437    c </span></span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a><span class="co">#&gt;             0.02125            0.1101             0.1938     d</span></span>
+<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a><span class="co">#&gt; 6 pairwise comparisons; 6 with p &lt; 0.05.</span></span>
+<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a><span class="co">#&gt;                 contrast estimate std.error  df conf.low conf.high statistic</span></span>
+<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a><span class="co">#&gt;       Morphine - Amidone  -0.3921    0.1801 Inf  -0.7452  -0.03901    -2.176</span></span>
+<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a><span class="co">#&gt;   Morphine - Phenadoxone  -2.2446    0.2234 Inf  -2.6824  -1.80677   -10.049</span></span>
+<span id="cb2-23"><a href="#cb2-23" tabindex="-1"></a><span class="co">#&gt;    Amidone - Phenadoxone  -1.8525    0.2294 Inf  -2.3022  -1.40279    -8.074</span></span>
+<span id="cb2-24"><a href="#cb2-24" tabindex="-1"></a><span class="co">#&gt;     Morphine - Pethidine   1.9315    0.2226 Inf   1.4952   2.36774     8.677</span></span>
+<span id="cb2-25"><a href="#cb2-25" tabindex="-1"></a><span class="co">#&gt;      Amidone - Pethidine   2.3235    0.2330 Inf   1.8668   2.78028     9.971</span></span>
+<span id="cb2-26"><a href="#cb2-26" tabindex="-1"></a><span class="co">#&gt;  Phenadoxone - Pethidine   4.1760    0.3271 Inf   3.5348   4.81722    12.765</span></span>
+<span id="cb2-27"><a href="#cb2-27" tabindex="-1"></a><span class="co">#&gt;  p.value odds.ratio</span></span>
+<span id="cb2-28"><a href="#cb2-28" tabindex="-1"></a><span class="co">#&gt;  0.02952     0.6756</span></span>
+<span id="cb2-29"><a href="#cb2-29" tabindex="-1"></a><span class="co">#&gt;  &lt; 1e-04     0.1060</span></span>
+<span id="cb2-30"><a href="#cb2-30" tabindex="-1"></a><span class="co">#&gt;  &lt; 1e-04     0.1568</span></span>
+<span id="cb2-31"><a href="#cb2-31" tabindex="-1"></a><span class="co">#&gt;  &lt; 1e-04     6.8995</span></span>
+<span id="cb2-32"><a href="#cb2-32" tabindex="-1"></a><span class="co">#&gt;  &lt; 1e-04    10.2118</span></span>
+<span id="cb2-33"><a href="#cb2-33" tabindex="-1"></a><span class="co">#&gt;  &lt; 1e-04    65.1061</span></span>
+<span id="cb2-34"><a href="#cb2-34" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb2-35"><a href="#cb2-35" tabindex="-1"></a><span class="co">#&gt; SED: min 0.1801, mean 0.236, max 0.3271</span></span>
+<span id="cb2-36"><a href="#cb2-36" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 0.3531, mean 0.4625, max 0.6412 (they differ: use each pair&#39;s p-value or LSD)</span></span>
+<span id="cb2-37"><a href="#cb2-37" tabindex="-1"></a><span class="co">#&gt; p-values: z tests, not adjusted.</span></span>
+<span id="cb2-38"><a href="#cb2-38" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).</span></span>
+<span id="cb2-39"><a href="#cb2-39" tabindex="-1"></a><span class="co">#&gt; Back-transformed by the inverse link: &#39;response&#39; is the mean.</span></span>
+<span id="cb2-40"><a href="#cb2-40" tabindex="-1"></a><span class="co">#&gt; Covariates fixed at: log10Dose = 0.603</span></span>
+<span id="cb2-41"><a href="#cb2-41" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb2-42"><a href="#cb2-42" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb2-43"><a href="#cb2-43" tabindex="-1"></a><span class="co">#&gt; i 1 of 6 pairs are judged differently by the average LSD than by their own</span></span>
+<span id="cb2-44"><a href="#cb2-44" tabindex="-1"></a><span class="co">#&gt;   test (LSDs 0.353 to 0.641): use the p-values or pairs$lsd.</span></span>
+<span id="cb2-45"><a href="#cb2-45" tabindex="-1"></a><span class="co">#&gt; i 6 pairs tested without adjustment: some will be significant by chance. If</span></span>
+<span id="cb2-46"><a href="#cb2-46" tabindex="-1"></a><span class="co">#&gt;   they are a family, use adj = &quot;holm&quot; (any design) or &quot;tukey&quot;/&quot;mvt&quot; (all</span></span>
+<span id="cb2-47"><a href="#cb2-47" tabindex="-1"></a><span class="co">#&gt;   pairs).</span></span>
+<span id="cb2-48"><a href="#cb2-48" tabindex="-1"></a>pm_drug<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Drug&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.std.error&quot;</span>,</span>
+<span id="cb2-49"><a href="#cb2-49" tabindex="-1"></a>                  <span class="st">&quot;response.conf.low&quot;</span>, <span class="st">&quot;response.conf.high&quot;</span>)]</span>
+<span id="cb2-50"><a href="#cb2-50" tabindex="-1"></a><span class="co">#&gt;          Drug   estimate  response response.std.error response.conf.low</span></span>
+<span id="cb2-51"><a href="#cb2-51" tabindex="-1"></a><span class="co">#&gt; 1    Morphine  0.1739917 0.5433885         0.03034579         0.4835759</span></span>
+<span id="cb2-52"><a href="#cb2-52" tabindex="-1"></a><span class="co">#&gt; 2     Amidone  0.5660805 0.6378583         0.03166332         0.5738120</span></span>
+<span id="cb2-53"><a href="#cb2-53" tabindex="-1"></a><span class="co">#&gt; 3 Phenadoxone  2.4185555 0.9182314         0.01536127         0.8826288</span></span>
+<span id="cb2-54"><a href="#cb2-54" tabindex="-1"></a><span class="co">#&gt; 4   Pethidine -1.7574624 0.1471084         0.02125403         0.1101238</span></span>
+<span id="cb2-55"><a href="#cb2-55" tabindex="-1"></a><span class="co">#&gt;   response.conf.high</span></span>
+<span id="cb2-56"><a href="#cb2-56" tabindex="-1"></a><span class="co">#&gt; 1          0.6019756</span></span>
+<span id="cb2-57"><a href="#cb2-57" tabindex="-1"></a><span class="co">#&gt; 2          0.6973562</span></span>
+<span id="cb2-58"><a href="#cb2-58" tabindex="-1"></a><span class="co">#&gt; 3          0.9437231</span></span>
+<span id="cb2-59"><a href="#cb2-59" tabindex="-1"></a><span class="co">#&gt; 4          0.1938091</span></span></code></pre></div>
 <p><code>estimate</code> is the log odds of a response at the mean log
 dose; <code>response</code> is the probability. The comparisons are
 tested on the log-odds scale, and each difference is the log of an odds
@@ -414,20 +465,46 @@ overdispersion.</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">data</span>(Poisson_ind)</span>
 <span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>fm_egg <span class="ot">&lt;-</span> <span class="fu">glmer</span>(Egg <span class="sc">~</span> Treatment <span class="sc">+</span> Habitat <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Population<span class="sc">/</span>Container<span class="sc">/</span>individual),</span>
 <span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>                <span class="at">family =</span> poisson, <span class="at">data =</span> Poisson_ind)</span>
-<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>pm_egg <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_egg, <span class="st">&quot;Treatment&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>pm_egg<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Treatment&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.std.error&quot;</span>,</span>
-<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>                 <span class="st">&quot;response.conf.low&quot;</span>, <span class="st">&quot;response.conf.high&quot;</span>)]</span>
-<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt;   Treatment estimate response response.std.error response.conf.low</span></span>
-<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt; 1       Exp 1.790797 5.994228          0.9834858          4.341795</span></span>
-<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt; 2      Cont 1.282349 3.605100          0.5964930          2.604175</span></span>
-<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt;   response.conf.high</span></span>
-<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co">#&gt; 1           8.275558</span></span>
-<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a><span class="co">#&gt; 2           4.990734</span></span>
-<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>pm_egg<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;p.value&quot;</span>, <span class="st">&quot;ratio&quot;</span>, <span class="st">&quot;ratio.conf.low&quot;</span>, <span class="st">&quot;ratio.conf.high&quot;</span>)]</span>
-<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="co">#&gt;   level1 level2      p.value    ratio ratio.conf.low ratio.conf.high</span></span>
-<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co">#&gt; 1    Exp   Cont 1.593578e-21 1.662708       1.505713        1.836072</span></span></code></pre></div>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>pm_egg <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_egg, <span class="st">&quot;Treatment&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="fu">summary</span>(pm_egg)</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;Treatment&#39; (glmerMod model; df: inner-outer)</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt;  Treatment estimate std.error  df conf.low conf.high response</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt;        Exp    1.791    0.1641 418   1.4683     2.113    5.994</span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co">#&gt;       Cont    1.282    0.1655 418   0.9571     1.608    3.605</span></span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a><span class="co">#&gt;  response.std.error response.conf.low response.conf.high group</span></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a><span class="co">#&gt;              0.9835             4.342              8.276    a </span></span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="co">#&gt;              0.5965             2.604              4.991     b</span></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a><span class="co">#&gt; 1 pairwise comparisons; 1 with p &lt; 0.05.</span></span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a><span class="co">#&gt;    contrast estimate std.error  df conf.low conf.high statistic p.value ratio</span></span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a><span class="co">#&gt;  Exp - Cont   0.5084   0.05046 418   0.4093    0.6076     10.08 &lt; 1e-04 1.663</span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a><span class="co">#&gt; SED: 0.05046 (equal for all pairs)</span></span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a><span class="co">#&gt; LSD (5%): 0.09918 (equal for all pairs)</span></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a><span class="co">#&gt; p-values: t tests, not adjusted.</span></span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).</span></span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a><span class="co">#&gt; Back-transformed by the inverse link: &#39;response&#39; is the typical cluster (random effects at zero; bias_adjust = TRUE gives the mean over the clusters). Over Habitat: the cells are averaged on the link scale, then back-transformed (average = &quot;response&quot; averages the back-transformed cells).</span></span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a><span class="co">#&gt; i &#39;response&#39; is the response of a typical cluster (random effects at zero),</span></span>
+<span id="cb5-28"><a href="#cb5-28" tabindex="-1"></a><span class="co">#&gt;   not the mean. If the mean on the original scale is wanted (totals,</span></span>
+<span id="cb5-29"><a href="#cb5-29" tabindex="-1"></a><span class="co">#&gt;   averages to report), use bias_adjust = TRUE.</span></span>
+<span id="cb5-30"><a href="#cb5-30" tabindex="-1"></a>pm_egg<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Treatment&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.std.error&quot;</span>,</span>
+<span id="cb5-31"><a href="#cb5-31" tabindex="-1"></a>                 <span class="st">&quot;response.conf.low&quot;</span>, <span class="st">&quot;response.conf.high&quot;</span>)]</span>
+<span id="cb5-32"><a href="#cb5-32" tabindex="-1"></a><span class="co">#&gt;   Treatment estimate response response.std.error response.conf.low</span></span>
+<span id="cb5-33"><a href="#cb5-33" tabindex="-1"></a><span class="co">#&gt; 1       Exp 1.790797 5.994228          0.9834858          4.341795</span></span>
+<span id="cb5-34"><a href="#cb5-34" tabindex="-1"></a><span class="co">#&gt; 2      Cont 1.282349 3.605100          0.5964930          2.604175</span></span>
+<span id="cb5-35"><a href="#cb5-35" tabindex="-1"></a><span class="co">#&gt;   response.conf.high</span></span>
+<span id="cb5-36"><a href="#cb5-36" tabindex="-1"></a><span class="co">#&gt; 1           8.275558</span></span>
+<span id="cb5-37"><a href="#cb5-37" tabindex="-1"></a><span class="co">#&gt; 2           4.990734</span></span>
+<span id="cb5-38"><a href="#cb5-38" tabindex="-1"></a>pm_egg<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;p.value&quot;</span>, <span class="st">&quot;ratio&quot;</span>, <span class="st">&quot;ratio.conf.low&quot;</span>, <span class="st">&quot;ratio.conf.high&quot;</span>)]</span>
+<span id="cb5-39"><a href="#cb5-39" tabindex="-1"></a><span class="co">#&gt;   level1 level2      p.value    ratio ratio.conf.low ratio.conf.high</span></span>
+<span id="cb5-40"><a href="#cb5-40" tabindex="-1"></a><span class="co">#&gt; 1    Exp   Cont 1.593578e-21 1.662708       1.505713        1.836072</span></span></code></pre></div>
 <p>The <code>ratio</code> is the expected count under <code>Exp</code>
-divided by that under <code>Cont</code>.</p>
+divided by that under <code>Cont</code>: females in the <code>Exp</code>
+treatment laid 1.66 times as many eggs (95% limits 1.51 to 1.84).</p>
 <p>For a GLMM the back-transformed mean is the response of a
 <em>typical</em> unit, one whose random effects are all zero. With a log
 link this is smaller than the average count over all units, which is
@@ -436,39 +513,84 @@ variance of the random effects. Ratios are the same on both definitions,
 which is one reason to report them.</p>
 <p><code>bias_adjust = TRUE</code> gives that population mean instead
 (to second order, as emmeans’ <code>bias.adjust</code>), with the
-random-effect variance as default <code>sigma</code>;
-<code>average = &quot;response&quot;</code> averages the back-transformed cells
-over the other factors (here Habitat), rather than back-transforming the
-average on the link scale:</p>
+random-effect variance as default <code>sigma</code> (its SD is stored
+in <code>settings$bias_adjust</code>); <code>average = &quot;response&quot;</code>
+averages the back-transformed cells over the other factors (here
+Habitat), rather than back-transforming the average on the link
+scale:</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>pm_pop <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_egg, <span class="st">&quot;Treatment&quot;</span>, <span class="at">bias_adjust =</span> <span class="cn">TRUE</span>, <span class="at">average =</span> <span class="st">&quot;response&quot;</span>)</span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>pm_pop<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Treatment&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.std.error&quot;</span>)]</span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="co">#&gt;   Treatment response response.std.error</span></span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="co">#&gt; 1       Exp 7.428835          1.2188564</span></span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="co">#&gt; 2      Cont 4.467913          0.7392425</span></span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>pm_pop<span class="sc">$</span>settings[<span class="fu">c</span>(<span class="st">&quot;bias_adjust&quot;</span>, <span class="st">&quot;average&quot;</span>)]</span>
-<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt; $bias_adjust</span></span>
-<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt; [1] 0.6532439</span></span>
-<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt; $average</span></span>
-<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="co">#&gt; [1] &quot;response&quot;</span></span></code></pre></div>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="fu">summary</span>(pm_pop)</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;Treatment&#39; (glmerMod model; df: inner-outer)</span></span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="co">#&gt;  Treatment estimate std.error  df conf.low conf.high response</span></span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt;        Exp    1.791    0.1641 418   1.4683     2.113    7.429</span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt;       Cont    1.282    0.1655 418   0.9571     1.608    4.468</span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt;  response.std.error response.conf.low response.conf.high</span></span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt;              1.2189             5.033              9.825</span></span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="co">#&gt;              0.7392             3.015              5.921</span></span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a><span class="co">#&gt; SED: 0.05046 (equal for all pairs)</span></span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a><span class="co">#&gt; LSD (5%): 0.09918 (equal for all pairs)</span></span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the two means.</span></span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a><span class="co">#&gt; Back-transformed by the inverse link: &#39;response&#39; is the mean (bias adjusted). Over Habitat: the back-transformed cells are averaged.</span></span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a>pm_pop<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Treatment&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.std.error&quot;</span>)]</span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a><span class="co">#&gt;   Treatment response response.std.error</span></span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a><span class="co">#&gt; 1       Exp 7.428835          1.2188564</span></span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a><span class="co">#&gt; 2      Cont 4.467913          0.7392425</span></span>
+<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a>pm_pop<span class="sc">$</span>settings[<span class="fu">c</span>(<span class="st">&quot;bias_adjust&quot;</span>, <span class="st">&quot;average&quot;</span>)]</span>
+<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a><span class="co">#&gt; $bias_adjust</span></span>
+<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a><span class="co">#&gt; [1] 0.6532439</span></span>
+<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb6-25"><a href="#cb6-25" tabindex="-1"></a><span class="co">#&gt; $average</span></span>
+<span id="cb6-26"><a href="#cb6-26" tabindex="-1"></a><span class="co">#&gt; [1] &quot;response&quot;</span></span></code></pre></div>
 </div>
 <div id="a-transformed-response-trans-exp" class="section level2">
 <h2>A transformed response: <code>trans = exp</code></h2>
-<p>When the response is transformed before modelling, give the
-back-transformation with <code>trans</code> (and <code>transOff</code>
-for, e.g., <code>log(y + 1)</code>). Differences of log means are logs
-of ratios of geometric means:</p>
+<p>When the response is transformed in the formula, give the
+back-transformation with <code>trans</code> (for an offset, put it in
+the function: <code>log(y + 1)</code> needs
+<code>trans = function(x) exp(x) - 1</code>). Differences of log means
+are logs of ratios of geometric means:</p>
 <div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">data</span>(Body_length)</span>
 <span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>fm_len <span class="ot">&lt;-</span> <span class="fu">lmer</span>(<span class="fu">log</span>(BodyL) <span class="sc">~</span> Treatment <span class="sc">+</span> Habitat <span class="sc">+</span> Sex <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Population<span class="sc">/</span>Container),</span>
 <span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>               <span class="at">data =</span> Body_length)</span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>pm_len <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_len, <span class="st">&quot;Treatment&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>, <span class="at">trans =</span> exp)</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>pm_len<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Treatment&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.std.error&quot;</span>)]</span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt;   Treatment estimate response response.std.error</span></span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co">#&gt; 1      Cont 2.621319 13.75386          0.3655397</span></span>
-<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="co">#&gt; 2       Exp 2.644563 14.07730          0.3741359</span></span>
-<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a>pm_len<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;p.value&quot;</span>, <span class="st">&quot;ratio&quot;</span>, <span class="st">&quot;ratio.conf.low&quot;</span>, <span class="st">&quot;ratio.conf.high&quot;</span>)]</span>
-<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="co">#&gt;   level1 level2      p.value    ratio ratio.conf.low ratio.conf.high</span></span>
-<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co">#&gt; 1   Cont    Exp 9.949753e-06 0.977024      0.9670482       0.9871028</span></span></code></pre></div>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>pm_len <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_len, <span class="st">&quot;Treatment&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>, <span class="at">trans =</span> exp)</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="fu">summary</span>(pm_len)</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;Treatment&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt;  Treatment estimate std.error    df conf.low conf.high response</span></span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="co">#&gt;       Cont    2.621   0.02658 11.22    2.563     2.680    13.75</span></span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co">#&gt;        Exp    2.645   0.02658 11.22    2.586     2.703    14.08</span></span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="co">#&gt;  response.std.error response.conf.low response.conf.high group</span></span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt;              0.3655             12.97              14.58    a </span></span>
+<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a><span class="co">#&gt;              0.3741             13.28              14.92     b</span></span>
+<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a><span class="co">#&gt; 1 pairwise comparisons; 1 with p &lt; 0.05.</span></span>
+<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a><span class="co">#&gt;    contrast estimate std.error  df conf.low conf.high statistic p.value ratio</span></span>
+<span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a><span class="co">#&gt;  Cont - Exp -0.02324  0.005229 838 -0.03351  -0.01298    -4.445 &lt; 1e-04 0.977</span></span>
+<span id="cb7-19"><a href="#cb7-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb7-20"><a href="#cb7-20" tabindex="-1"></a><span class="co">#&gt; SED: 0.005229 (equal for all pairs)</span></span>
+<span id="cb7-21"><a href="#cb7-21" tabindex="-1"></a><span class="co">#&gt; LSD (5%): 0.01026 (equal for all pairs)</span></span>
+<span id="cb7-22"><a href="#cb7-22" tabindex="-1"></a><span class="co">#&gt; p-values: t tests, not adjusted.</span></span>
+<span id="cb7-23"><a href="#cb7-23" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).</span></span>
+<span id="cb7-24"><a href="#cb7-24" tabindex="-1"></a><span class="co">#&gt; Back-transformed by trans: &#39;response&#39; is the median of BodyL for one observation (also the geometric mean); bias_adjust = TRUE gives the mean. Over Habitat, Sex: the cells are averaged on the log(BodyL) scale, then back-transformed (average = &quot;response&quot; averages the back-transformed cells).</span></span>
+<span id="cb7-25"><a href="#cb7-25" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb7-26"><a href="#cb7-26" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb7-27"><a href="#cb7-27" tabindex="-1"></a><span class="co">#&gt; i &#39;response&#39; is the median of the response for one observation (also the</span></span>
+<span id="cb7-28"><a href="#cb7-28" tabindex="-1"></a><span class="co">#&gt;   geometric mean for a log), not the mean. If the mean on the original</span></span>
+<span id="cb7-29"><a href="#cb7-29" tabindex="-1"></a><span class="co">#&gt;   scale is wanted (totals, averages to report), use bias_adjust = TRUE.</span></span>
+<span id="cb7-30"><a href="#cb7-30" tabindex="-1"></a>pm_len<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Treatment&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.std.error&quot;</span>)]</span>
+<span id="cb7-31"><a href="#cb7-31" tabindex="-1"></a><span class="co">#&gt;   Treatment estimate response response.std.error</span></span>
+<span id="cb7-32"><a href="#cb7-32" tabindex="-1"></a><span class="co">#&gt; 1      Cont 2.621319 13.75386          0.3655397</span></span>
+<span id="cb7-33"><a href="#cb7-33" tabindex="-1"></a><span class="co">#&gt; 2       Exp 2.644563 14.07730          0.3741359</span></span>
+<span id="cb7-34"><a href="#cb7-34" tabindex="-1"></a>pm_len<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;p.value&quot;</span>, <span class="st">&quot;ratio&quot;</span>, <span class="st">&quot;ratio.conf.low&quot;</span>, <span class="st">&quot;ratio.conf.high&quot;</span>)]</span>
+<span id="cb7-35"><a href="#cb7-35" tabindex="-1"></a><span class="co">#&gt;   level1 level2      p.value    ratio ratio.conf.low ratio.conf.high</span></span>
+<span id="cb7-36"><a href="#cb7-36" tabindex="-1"></a><span class="co">#&gt; 1   Cont    Exp 9.949753e-06 0.977024      0.9670482       0.9871028</span></span></code></pre></div>
+<p>The geometric mean body length under <code>Cont</code> is 0.977 times
+that under <code>Exp</code>: a small difference (about 2%) that the
+large data set measures precisely.</p>
 </div>
 <div id="binomial-glmm-odds-ratio-and-r²" class="section level2">
 <h2>Binomial GLMM: odds ratio and R²</h2>
@@ -478,22 +600,49 @@ clinics.</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">data</span>(Clinical)</span>
 <span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>fm_clin <span class="ot">&lt;-</span> <span class="fu">glmer</span>(<span class="fu">cbind</span>(Favorable, Total <span class="sc">-</span> Favorable) <span class="sc">~</span> Treatment <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Clinic),</span>
 <span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>                 <span class="at">family =</span> binomial, <span class="at">data =</span> Clinical)</span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>pm_clin <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_clin, <span class="st">&quot;Treatment&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>pm_clin<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Treatment&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.conf.low&quot;</span>, <span class="st">&quot;response.conf.high&quot;</span>)]</span>
-<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="co">#&gt;   Treatment  response response.conf.low response.conf.high</span></span>
-<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a><span class="co">#&gt; 1   control 0.2321034        0.09236569          0.4730616</span></span>
-<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="co">#&gt; 2      drug 0.3873968        0.17715025          0.6500456</span></span>
-<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a>pm_clin<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;p.value&quot;</span>, <span class="st">&quot;odds.ratio&quot;</span>,</span>
-<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a>                  <span class="st">&quot;odds.ratio.conf.low&quot;</span>, <span class="st">&quot;odds.ratio.conf.high&quot;</span>)]</span>
-<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="co">#&gt;    level1 level2    p.value odds.ratio odds.ratio.conf.low odds.ratio.conf.high</span></span>
-<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a><span class="co">#&gt; 1 control   drug 0.01463251  0.4779715           0.2645683            0.8635077</span></span></code></pre></div>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>pm_clin <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm_clin, <span class="st">&quot;Treatment&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="fu">summary</span>(pm_clin)</span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;Treatment&#39; (glmerMod model; df: inner-outer)</span></span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a><span class="co">#&gt;  Treatment estimate std.error  df conf.low conf.high response</span></span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a><span class="co">#&gt;    control  -1.1965    0.5529 264   -2.285   -0.1079   0.2321</span></span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="co">#&gt;       drug  -0.4583    0.5472 264   -1.536    0.6192   0.3874</span></span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a><span class="co">#&gt;  response.std.error response.conf.low response.conf.high group</span></span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a><span class="co">#&gt;             0.09854           0.09237             0.4731    a </span></span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a><span class="co">#&gt;             0.12987           0.17715             0.6500     b</span></span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a><span class="co">#&gt; 1 pairwise comparisons; 1 with p &lt; 0.05.</span></span>
+<span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a><span class="co">#&gt;        contrast estimate std.error  df conf.low conf.high statistic p.value</span></span>
+<span id="cb8-18"><a href="#cb8-18" tabindex="-1"></a><span class="co">#&gt;  control - drug  -0.7382    0.3004 264    -1.33   -0.1468    -2.458 0.01463</span></span>
+<span id="cb8-19"><a href="#cb8-19" tabindex="-1"></a><span class="co">#&gt;  odds.ratio</span></span>
+<span id="cb8-20"><a href="#cb8-20" tabindex="-1"></a><span class="co">#&gt;       0.478</span></span>
+<span id="cb8-21"><a href="#cb8-21" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb8-22"><a href="#cb8-22" tabindex="-1"></a><span class="co">#&gt; SED: 0.3004 (equal for all pairs)</span></span>
+<span id="cb8-23"><a href="#cb8-23" tabindex="-1"></a><span class="co">#&gt; LSD (5%): 0.5915 (equal for all pairs)</span></span>
+<span id="cb8-24"><a href="#cb8-24" tabindex="-1"></a><span class="co">#&gt; p-values: t tests, not adjusted.</span></span>
+<span id="cb8-25"><a href="#cb8-25" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).</span></span>
+<span id="cb8-26"><a href="#cb8-26" tabindex="-1"></a><span class="co">#&gt; Back-transformed by the inverse link: &#39;response&#39; is the typical cluster (random effects at zero; bias_adjust = TRUE gives the mean over the clusters).</span></span>
+<span id="cb8-27"><a href="#cb8-27" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb8-28"><a href="#cb8-28" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb8-29"><a href="#cb8-29" tabindex="-1"></a><span class="co">#&gt; i &#39;response&#39; is the response of a typical cluster (random effects at zero),</span></span>
+<span id="cb8-30"><a href="#cb8-30" tabindex="-1"></a><span class="co">#&gt;   not the mean. If the mean on the original scale is wanted (totals,</span></span>
+<span id="cb8-31"><a href="#cb8-31" tabindex="-1"></a><span class="co">#&gt;   averages to report), use bias_adjust = TRUE.</span></span>
+<span id="cb8-32"><a href="#cb8-32" tabindex="-1"></a>pm_clin<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;Treatment&quot;</span>, <span class="st">&quot;response&quot;</span>, <span class="st">&quot;response.conf.low&quot;</span>, <span class="st">&quot;response.conf.high&quot;</span>)]</span>
+<span id="cb8-33"><a href="#cb8-33" tabindex="-1"></a><span class="co">#&gt;   Treatment  response response.conf.low response.conf.high</span></span>
+<span id="cb8-34"><a href="#cb8-34" tabindex="-1"></a><span class="co">#&gt; 1   control 0.2321034        0.09236569          0.4730616</span></span>
+<span id="cb8-35"><a href="#cb8-35" tabindex="-1"></a><span class="co">#&gt; 2      drug 0.3873968        0.17715025          0.6500456</span></span>
+<span id="cb8-36"><a href="#cb8-36" tabindex="-1"></a>pm_clin<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;p.value&quot;</span>, <span class="st">&quot;odds.ratio&quot;</span>,</span>
+<span id="cb8-37"><a href="#cb8-37" tabindex="-1"></a>                  <span class="st">&quot;odds.ratio.conf.low&quot;</span>, <span class="st">&quot;odds.ratio.conf.high&quot;</span>)]</span>
+<span id="cb8-38"><a href="#cb8-38" tabindex="-1"></a><span class="co">#&gt;    level1 level2    p.value odds.ratio odds.ratio.conf.low odds.ratio.conf.high</span></span>
+<span id="cb8-39"><a href="#cb8-39" tabindex="-1"></a><span class="co">#&gt; 1 control   drug 0.01463251  0.4779715           0.2645683            0.8635077</span></span></code></pre></div>
 <p><code>R2_model()</code> gives the share of the variance explained, as
 numbers: Piepho’s R² (the default) or Nakagawa and Schielzeth’s marginal
 and conditional R².</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">R2_model</span>(fm_clin)</span>
 <span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="co">#&gt; # Adjusted R2 for mixed models (Piepho)</span></span>
 <span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="co">#&gt;  Total  Fixed Random Clinic </span></span>
-<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="co">#&gt; 75.71%  4.77% 70.94% 70.94% </span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="co">#&gt; 75.71% 4.772% 70.94% 70.94% </span></span>
 <span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
 <span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a><span class="co">#&gt; i For a non-gaussian model the R2 is on the link (latent) scale: not</span></span>
@@ -502,19 +651,21 @@ and conditional R².</p>
 <span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a><span class="fu">R2_model</span>(fm_clin, <span class="at">method =</span> <span class="st">&quot;nakagawa&quot;</span>)</span>
 <span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a><span class="co">#&gt; # R2 for mixed models (Nakagawa and Schielzeth)</span></span>
 <span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a><span class="co">#&gt;    Marginal Conditional </span></span>
-<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a><span class="co">#&gt;       2.71%      38.70% </span></span>
+<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a><span class="co">#&gt;      2.708%       38.7% </span></span>
 <span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
 <span id="cb9-16"><a href="#cb9-16" tabindex="-1"></a><span class="co">#&gt; i For a non-gaussian model the R2 is on the link (latent) scale: not</span></span>
 <span id="cb9-17"><a href="#cb9-17" tabindex="-1"></a><span class="co">#&gt;   comparable with an lm R2 or across families and links; use it to compare</span></span>
 <span id="cb9-18"><a href="#cb9-18" tabindex="-1"></a><span class="co">#&gt;   models of the same family.</span></span></code></pre></div>
-<p>The two need not agree. For counts out of totals, as here, Piepho’s
-R² takes the residual variance from the model’s working weights: with up
-to 37 patients per group a proportion is measured precisely, so the
-random clinic effects explain most of the rest. Nakagawa’s R² uses the
-variance of the latent scale of a single yes/no response, π²/3 for the
-logit link, whatever the group sizes. For binary (0/1) data both use the
-same latent variance.</p>
+<p>The two need not agree (here 76% against 39% conditional). For counts
+out of totals, as here, Piepho’s R² takes the residual variance from the
+model’s working weights: with up to 37 patients per group a proportion
+is measured precisely, so the random clinic effects explain most of the
+rest. Nakagawa’s R² uses the variance of the latent scale of a single
+yes/no response, π²/3 for the logit link, whatever the group sizes. For
+binary (0/1) data both use the same latent variance. Either way, as the
+advice says, an R² on the link scale compares models of the same family,
+not with an <code>lm</code> R².</p>
 </div>
 <div id="comparing-two-lines-along-a-covariate" class="section level2">
 <h2>Comparing two lines along a covariate</h2>
@@ -574,28 +725,28 @@ for straight lines the Working–Hotelling band)</td>
 <span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a><span class="co">#&gt; Curves equal: F(2, Inf) = 28.353, p = 4.86e-13</span></span>
 <span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a><span class="co">#&gt; They differ (simultaneous band) for x: 0.5859 to 1.984 (&gt;)</span></span>
 <span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a><span class="co">#&gt; response: back-transformed by the inverse link; mean</span></span>
-<span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a><span class="co">#&gt;        x estimate std.error  df statistic p.value  p.adj conf.low conf.high</span></span>
-<span id="cb10-14"><a href="#cb10-14" tabindex="-1"></a><span class="co">#&gt;  0.02678  0.05425    0.2532 Inf    0.2142  0.8304 0.9773  -0.4421    0.5506</span></span>
-<span id="cb10-15"><a href="#cb10-15" tabindex="-1"></a><span class="co">#&gt;  0.04666  0.06624    0.2496 Inf    0.2654  0.7907 0.9654  -0.4230    0.5555</span></span>
-<span id="cb10-16"><a href="#cb10-16" tabindex="-1"></a><span class="co">#&gt;  0.06672  0.07834    0.2460 Inf    0.3185  0.7501 0.9505  -0.4037    0.5604</span></span>
-<span id="cb10-17"><a href="#cb10-17" tabindex="-1"></a><span class="co">#&gt;  0.10666  0.10242    0.2387 Inf    0.4290  0.6679 0.9121  -0.3655    0.5703</span></span>
-<span id="cb10-18"><a href="#cb10-18" tabindex="-1"></a><span class="co">#&gt;  0.12357  0.11262    0.2357 Inf    0.4778  0.6328 0.8921  -0.3493    0.5746</span></span>
-<span id="cb10-19"><a href="#cb10-19" tabindex="-1"></a><span class="co">#&gt;  0.14136  0.12335    0.2325 Inf    0.5305  0.5957 0.8687  -0.3323    0.5790</span></span>
-<span id="cb10-20"><a href="#cb10-20" tabindex="-1"></a><span class="co">#&gt;  0.14660  0.12651    0.2316 Inf    0.5463  0.5848 0.8614  -0.3273    0.5804</span></span>
-<span id="cb10-21"><a href="#cb10-21" tabindex="-1"></a><span class="co">#&gt;  0.16849  0.13971    0.2277 Inf    0.6137  0.5394 0.8284  -0.3065    0.5859</span></span>
-<span id="cb10-22"><a href="#cb10-22" tabindex="-1"></a><span class="co">#&gt;  0.18654  0.15059    0.2245 Inf    0.6709  0.5023 0.7985  -0.2893    0.5905</span></span>
-<span id="cb10-23"><a href="#cb10-23" tabindex="-1"></a><span class="co">#&gt;  0.19893  0.15807    0.2223 Inf    0.7112  0.4770 0.7765  -0.2776    0.5937</span></span>
-<span id="cb10-24"><a href="#cb10-24" tabindex="-1"></a><span class="co">#&gt;  adj.conf.low adj.conf.high ratio ratio.conf.low ratio.conf.high response</span></span>
-<span id="cb10-25"><a href="#cb10-25" tabindex="-1"></a><span class="co">#&gt;       -0.5656        0.6741 1.056         0.6427           1.734   0.1462</span></span>
-<span id="cb10-26"><a href="#cb10-26" tabindex="-1"></a><span class="co">#&gt;       -0.5447        0.6772 1.068         0.6551           1.743   0.1804</span></span>
-<span id="cb10-27"><a href="#cb10-27" tabindex="-1"></a><span class="co">#&gt;       -0.5237        0.6804 1.081         0.6678           1.751   0.2155</span></span>
-<span id="cb10-28"><a href="#cb10-28" tabindex="-1"></a><span class="co">#&gt;       -0.4819        0.6868 1.108         0.6939           1.769   0.2877</span></span>
-<span id="cb10-29"><a href="#cb10-29" tabindex="-1"></a><span class="co">#&gt;       -0.4643        0.6895 1.119         0.7052           1.776   0.3192</span></span>
-<span id="cb10-30"><a href="#cb10-30" tabindex="-1"></a><span class="co">#&gt;       -0.4458        0.6925 1.131         0.7172           1.784   0.3528</span></span>
-<span id="cb10-31"><a href="#cb10-31" tabindex="-1"></a><span class="co">#&gt;       -0.4403        0.6933 1.135         0.7208           1.787   0.3628</span></span>
-<span id="cb10-32"><a href="#cb10-32" tabindex="-1"></a><span class="co">#&gt;       -0.4175        0.6970 1.150         0.7360           1.797   0.4053</span></span>
-<span id="cb10-33"><a href="#cb10-33" tabindex="-1"></a><span class="co">#&gt;       -0.3988        0.7000 1.163         0.7488           1.805   0.4410</span></span>
-<span id="cb10-34"><a href="#cb10-34" tabindex="-1"></a><span class="co">#&gt;       -0.3860        0.7021 1.171         0.7576           1.811   0.4659</span></span>
+<span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a><span class="co">#&gt;           contrast       x estimate std.error  df conf.low conf.high</span></span>
+<span id="cb10-14"><a href="#cb10-14" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.02678  0.05425    0.2532 Inf  -0.4421    0.5506</span></span>
+<span id="cb10-15"><a href="#cb10-15" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.04666  0.06624    0.2496 Inf  -0.4230    0.5555</span></span>
+<span id="cb10-16"><a href="#cb10-16" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.06672  0.07834    0.2460 Inf  -0.4037    0.5604</span></span>
+<span id="cb10-17"><a href="#cb10-17" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.10666  0.10242    0.2387 Inf  -0.3655    0.5703</span></span>
+<span id="cb10-18"><a href="#cb10-18" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.12357  0.11262    0.2357 Inf  -0.3493    0.5746</span></span>
+<span id="cb10-19"><a href="#cb10-19" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.14136  0.12335    0.2325 Inf  -0.3323    0.5790</span></span>
+<span id="cb10-20"><a href="#cb10-20" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.14660  0.12651    0.2316 Inf  -0.3273    0.5804</span></span>
+<span id="cb10-21"><a href="#cb10-21" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.16849  0.13971    0.2277 Inf  -0.3065    0.5859</span></span>
+<span id="cb10-22"><a href="#cb10-22" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.18654  0.15059    0.2245 Inf  -0.2893    0.5905</span></span>
+<span id="cb10-23"><a href="#cb10-23" tabindex="-1"></a><span class="co">#&gt;  treated - control 0.19893  0.15807    0.2223 Inf  -0.2776    0.5937</span></span>
+<span id="cb10-24"><a href="#cb10-24" tabindex="-1"></a><span class="co">#&gt;  adj.conf.low adj.conf.high statistic p.value  p.adj response</span></span>
+<span id="cb10-25"><a href="#cb10-25" tabindex="-1"></a><span class="co">#&gt;       -0.5656        0.6741    0.2142  0.8304 0.9773   0.1462</span></span>
+<span id="cb10-26"><a href="#cb10-26" tabindex="-1"></a><span class="co">#&gt;       -0.5447        0.6772    0.2654  0.7907 0.9654   0.1804</span></span>
+<span id="cb10-27"><a href="#cb10-27" tabindex="-1"></a><span class="co">#&gt;       -0.5237        0.6804    0.3185  0.7501 0.9505   0.2155</span></span>
+<span id="cb10-28"><a href="#cb10-28" tabindex="-1"></a><span class="co">#&gt;       -0.4819        0.6868    0.4290  0.6679 0.9121   0.2877</span></span>
+<span id="cb10-29"><a href="#cb10-29" tabindex="-1"></a><span class="co">#&gt;       -0.4643        0.6895    0.4778  0.6328 0.8921   0.3192</span></span>
+<span id="cb10-30"><a href="#cb10-30" tabindex="-1"></a><span class="co">#&gt;       -0.4458        0.6925    0.5305  0.5957 0.8687   0.3528</span></span>
+<span id="cb10-31"><a href="#cb10-31" tabindex="-1"></a><span class="co">#&gt;       -0.4403        0.6933    0.5463  0.5848 0.8614   0.3628</span></span>
+<span id="cb10-32"><a href="#cb10-32" tabindex="-1"></a><span class="co">#&gt;       -0.4175        0.6970    0.6137  0.5394 0.8284   0.4053</span></span>
+<span id="cb10-33"><a href="#cb10-33" tabindex="-1"></a><span class="co">#&gt;       -0.3988        0.7000    0.6709  0.5023 0.7985   0.4410</span></span>
+<span id="cb10-34"><a href="#cb10-34" tabindex="-1"></a><span class="co">#&gt;       -0.3860        0.7021    0.7112  0.4770 0.7765   0.4659</span></span>
 <span id="cb10-35"><a href="#cb10-35" tabindex="-1"></a><span class="co">#&gt;  response.std.error response.conf.low response.conf.high response.adj.conf.low</span></span>
 <span id="cb10-36"><a href="#cb10-36" tabindex="-1"></a><span class="co">#&gt;              0.6803           -1.1872              1.480                -1.519</span></span>
 <span id="cb10-37"><a href="#cb10-37" tabindex="-1"></a><span class="co">#&gt;              0.6772           -1.1470              1.508                -1.477</span></span>
@@ -607,21 +758,32 @@ for straight lines the Working–Hotelling band)</td>
 <span id="cb10-43"><a href="#cb10-43" tabindex="-1"></a><span class="co">#&gt;              0.6573           -0.8829              1.694                -1.204</span></span>
 <span id="cb10-44"><a href="#cb10-44" tabindex="-1"></a><span class="co">#&gt;              0.6542           -0.8411              1.723                -1.160</span></span>
 <span id="cb10-45"><a href="#cb10-45" tabindex="-1"></a><span class="co">#&gt;              0.6520           -0.8120              1.744                -1.130</span></span>
-<span id="cb10-46"><a href="#cb10-46" tabindex="-1"></a><span class="co">#&gt;  response.adj.conf.high</span></span>
-<span id="cb10-47"><a href="#cb10-47" tabindex="-1"></a><span class="co">#&gt;                   1.811</span></span>
-<span id="cb10-48"><a href="#cb10-48" tabindex="-1"></a><span class="co">#&gt;                   1.838</span></span>
-<span id="cb10-49"><a href="#cb10-49" tabindex="-1"></a><span class="co">#&gt;                   1.865</span></span>
-<span id="cb10-50"><a href="#cb10-50" tabindex="-1"></a><span class="co">#&gt;                   1.922</span></span>
-<span id="cb10-51"><a href="#cb10-51" tabindex="-1"></a><span class="co">#&gt;                   1.946</span></span>
-<span id="cb10-52"><a href="#cb10-52" tabindex="-1"></a><span class="co">#&gt;                   1.973</span></span>
-<span id="cb10-53"><a href="#cb10-53" tabindex="-1"></a><span class="co">#&gt;                   1.981</span></span>
-<span id="cb10-54"><a href="#cb10-54" tabindex="-1"></a><span class="co">#&gt;                   2.014</span></span>
-<span id="cb10-55"><a href="#cb10-55" tabindex="-1"></a><span class="co">#&gt;                   2.042</span></span>
-<span id="cb10-56"><a href="#cb10-56" tabindex="-1"></a><span class="co">#&gt;                   2.062</span></span>
-<span id="cb10-57"><a href="#cb10-57" tabindex="-1"></a><span class="co">#&gt; ... 118 more rows: as.data.frame(x) gives the table.</span></span>
-<span id="cb10-58"><a href="#cb10-58" tabindex="-1"></a><span class="co">#&gt; autoplot(x) draws the plot (layouts: ?autoplot.pm_curves).</span></span>
-<span id="cb10-59"><a href="#cb10-59" tabindex="-1"></a>ggplot2<span class="sc">::</span><span class="fu">autoplot</span>(cmp)</span></code></pre></div>
-<p><img role="img" src="data:image/png;base64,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" /><!-- --></p>
+<span id="cb10-46"><a href="#cb10-46" tabindex="-1"></a><span class="co">#&gt;  response.adj.conf.high ratio ratio.std.error ratio.conf.low ratio.conf.high</span></span>
+<span id="cb10-47"><a href="#cb10-47" tabindex="-1"></a><span class="co">#&gt;                   1.811 1.056          0.2674         0.6427           1.734</span></span>
+<span id="cb10-48"><a href="#cb10-48" tabindex="-1"></a><span class="co">#&gt;                   1.838 1.068          0.2667         0.6551           1.743</span></span>
+<span id="cb10-49"><a href="#cb10-49" tabindex="-1"></a><span class="co">#&gt;                   1.865 1.081          0.2660         0.6678           1.751</span></span>
+<span id="cb10-50"><a href="#cb10-50" tabindex="-1"></a><span class="co">#&gt;                   1.922 1.108          0.2645         0.6939           1.769</span></span>
+<span id="cb10-51"><a href="#cb10-51" tabindex="-1"></a><span class="co">#&gt;                   1.946 1.119          0.2638         0.7052           1.776</span></span>
+<span id="cb10-52"><a href="#cb10-52" tabindex="-1"></a><span class="co">#&gt;                   1.973 1.131          0.2630         0.7172           1.784</span></span>
+<span id="cb10-53"><a href="#cb10-53" tabindex="-1"></a><span class="co">#&gt;                   1.981 1.135          0.2628         0.7208           1.787</span></span>
+<span id="cb10-54"><a href="#cb10-54" tabindex="-1"></a><span class="co">#&gt;                   2.014 1.150          0.2618         0.7360           1.797</span></span>
+<span id="cb10-55"><a href="#cb10-55" tabindex="-1"></a><span class="co">#&gt;                   2.042 1.163          0.2609         0.7488           1.805</span></span>
+<span id="cb10-56"><a href="#cb10-56" tabindex="-1"></a><span class="co">#&gt;                   2.062 1.171          0.2603         0.7576           1.811</span></span>
+<span id="cb10-57"><a href="#cb10-57" tabindex="-1"></a><span class="co">#&gt;  ratio.adj.conf.low ratio.adj.conf.high</span></span>
+<span id="cb10-58"><a href="#cb10-58" tabindex="-1"></a><span class="co">#&gt;              0.5680               1.962</span></span>
+<span id="cb10-59"><a href="#cb10-59" tabindex="-1"></a><span class="co">#&gt;              0.5800               1.968</span></span>
+<span id="cb10-60"><a href="#cb10-60" tabindex="-1"></a><span class="co">#&gt;              0.5923               1.975</span></span>
+<span id="cb10-61"><a href="#cb10-61" tabindex="-1"></a><span class="co">#&gt;              0.6176               1.987</span></span>
+<span id="cb10-62"><a href="#cb10-62" tabindex="-1"></a><span class="co">#&gt;              0.6286               1.993</span></span>
+<span id="cb10-63"><a href="#cb10-63" tabindex="-1"></a><span class="co">#&gt;              0.6403               1.999</span></span>
+<span id="cb10-64"><a href="#cb10-64" tabindex="-1"></a><span class="co">#&gt;              0.6438               2.000</span></span>
+<span id="cb10-65"><a href="#cb10-65" tabindex="-1"></a><span class="co">#&gt;              0.6587               2.008</span></span>
+<span id="cb10-66"><a href="#cb10-66" tabindex="-1"></a><span class="co">#&gt;              0.6711               2.014</span></span>
+<span id="cb10-67"><a href="#cb10-67" tabindex="-1"></a><span class="co">#&gt;              0.6798               2.018</span></span>
+<span id="cb10-68"><a href="#cb10-68" tabindex="-1"></a><span class="co">#&gt; ... 118 more rows: as.data.frame(x) gives the table.</span></span>
+<span id="cb10-69"><a href="#cb10-69" tabindex="-1"></a><span class="co">#&gt; autoplot(x) draws the plot (layouts: ?autoplot.pm_curves).</span></span>
+<span id="cb10-70"><a href="#cb10-70" tabindex="-1"></a>ggplot2<span class="sc">::</span><span class="fu">autoplot</span>(cmp)</span></code></pre></div>
+<p><img role="img" src="data:image/png;base64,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" /><!-- --></p>
 <p>The table has the columns of <code>predictmeans()$pairs</code>:
 <code>estimate</code> (the log ratio),
 <code>conf.low</code>/<code>conf.high</code> (pointwise),
@@ -641,9 +803,15 @@ before seeing the data.</p>
 R² for mixed models.</li>
 <li><code>vignette(&quot;contrasts&quot;, package = &quot;predictmeans&quot;)</code>:
 contrasts, joint tests and slopes; they are on the link scale too.</li>
+<li><code>vignette(&quot;smooth&quot;, package = &quot;predictmeans&quot;)</code>: curves of
+GLMMs along a covariate.</li>
+<li>Article <a href="https://dongwenluo.github.io/predictmeans/articles/ordinal.html">Ordinal
+and categorical responses</a>: class probabilities and mean
+classes.</li>
 <li><code>?predictmeans</code> (arguments <code>trans</code>,
-<code>transOff</code>, <code>count</code>), <code>?R2_model</code>,
-<code>?covariatemeans</code> (section “Comparing two lines”).</li>
+<code>bias_adjust</code>, <code>average</code>, <code>mean_type</code>),
+<code>?R2_model</code>, <code>?covariatemeans</code> (section “Comparing
+two lines”).</li>
 </ul>
 </div>
 

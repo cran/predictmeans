@@ -342,20 +342,22 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 
 <p>Predicted means, their standard errors and the tests are only as good
-as the model behind them. Before reading them, two functions help check
-the model:</p>
+as the model behind them. Check the model before reading them, with two
+functions:</p>
 <ul>
 <li><code>pm_check()</code>: a table of checks (outliers, influence,
 normality, equal variances, overdispersion, interactions, straight
-lines, estimability) with a plain note on each;</li>
+lines, estimability), each with a plain note;</li>
 <li><code>residplot()</code>: four diagnostic plots, drawn with
 ggplot2.</li>
 </ul>
-<p>Both work for every model class that <code>predictmeans()</code>
-handles: <code>lm</code>, <code>aov</code> (also with
+<p>Both work for <code>lm</code>, <code>aov</code> (also with
 <code>Error()</code>), <code>glm</code>, <code>gls</code>,
 <code>lme</code>, <code>lmer</code>, <code>glmer</code>,
-<code>glmmTMB</code> and <code>gam</code>.</p>
+<code>glmmTMB</code> and <code>gam</code> fits. For Bayesian fits
+<code>pm_check()</code> checks the sampler (Rhat, effective sample
+sizes, divergent transitions) and <code>residplot()</code> draws trace
+plots.</p>
 <div id="a-split-plot-the-basic-checks" class="section level2">
 <h2>A split plot: the basic checks</h2>
 <p>Yates’ oats: varieties on whole plots within blocks, nitrogen rates
@@ -372,21 +374,21 @@ on sub-plots.</p>
 <span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a><span class="co">#&gt; Residuals</span></span>
 <span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a><span class="co">#&gt;   OK Outliers (|residual| &gt; 3)                   0 of 72 (expected 0.2)        </span></span>
-<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a><span class="co">#&gt;   OK Normality of residuals                      Shapiro-Wilk             0.270</span></span>
-<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a><span class="co">#&gt;   OK Normality of random effects: Variety:Block  Shapiro-Wilk, 18 le...   0.564</span></span>
-<span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a><span class="co">#&gt;   OK Normality of random effects: Block          Shapiro-Wilk, 6 levels   0.031</span></span>
+<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a><span class="co">#&gt;   OK Normality of residuals                      Shapiro-Wilk           0.26981</span></span>
+<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a><span class="co">#&gt;   OK Normality of random effects: Variety:Block  Shapiro-Wilk, 18 le... 0.56438</span></span>
+<span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a><span class="co">#&gt;   OK Normality of random effects: Block          Shapiro-Wilk, 6 levels 0.03081</span></span>
 <span id="cb1-16"><a href="#cb1-16" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb1-17"><a href="#cb1-17" tabindex="-1"></a><span class="co">#&gt; Variance</span></span>
-<span id="cb1-18"><a href="#cb1-18" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: nitro                      SD ratio 1.32 (0.4 ...   0.340</span></span>
-<span id="cb1-19"><a href="#cb1-19" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: Variety                    SD ratio 1.37 (Gold...   0.060</span></span>
-<span id="cb1-20"><a href="#cb1-20" tabindex="-1"></a><span class="co">#&gt;   OK Spread vs fitted values                     Spearman rho 0.04        0.751</span></span>
+<span id="cb1-18"><a href="#cb1-18" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: nitro                      SD ratio 1.32 (0.4 ... 0.33950</span></span>
+<span id="cb1-19"><a href="#cb1-19" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: Variety                    SD ratio 1.37 (Gold... 0.05983</span></span>
+<span id="cb1-20"><a href="#cb1-20" tabindex="-1"></a><span class="co">#&gt;   OK Spread vs fitted values                     Spearman rho 0.04      0.75105</span></span>
 <span id="cb1-21"><a href="#cb1-21" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb1-22"><a href="#cb1-22" tabindex="-1"></a><span class="co">#&gt; Design</span></span>
 <span id="cb1-23"><a href="#cb1-23" tabindex="-1"></a><span class="co">#&gt;   OK Balance of cells                            balanced (6 per cell)         </span></span>
 <span id="cb1-24"><a href="#cb1-24" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb1-25"><a href="#cb1-25" tabindex="-1"></a><span class="co">#&gt; Terms</span></span>
-<span id="cb1-26"><a href="#cb1-26" tabindex="-1"></a><span class="co">#&gt;   OK Interaction: nitro:Variety                  Type III test            0.932</span></span>
-<span id="cb1-27"><a href="#cb1-27" tabindex="-1"></a><span class="co">#&gt;   OK Straight line in nitro                      curvature, 2 df          0.265</span></span>
+<span id="cb1-26"><a href="#cb1-26" tabindex="-1"></a><span class="co">#&gt;   OK Interaction: nitro:Variety                  Type III test          0.93220</span></span>
+<span id="cb1-27"><a href="#cb1-27" tabindex="-1"></a><span class="co">#&gt;   OK Straight line in nitro                      curvature, 2 df        0.26528</span></span>
 <span id="cb1-28"><a href="#cb1-28" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb1-29"><a href="#cb1-29" tabindex="-1"></a><span class="co">#&gt; Notes</span></span>
 <span id="cb1-30"><a href="#cb1-30" tabindex="-1"></a><span class="co">#&gt; - Normality of random effects: Variety:Block: Shapiro-Wilk, 18 levels.</span></span>
@@ -401,7 +403,7 @@ on sub-plots.</p>
 <span id="cb1-39"><a href="#cb1-39" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb1-40"><a href="#cb1-40" tabindex="-1"></a><span class="co">#&gt; Nothing flagged.</span></span>
 <span id="cb1-41"><a href="#cb1-41" tabindex="-1"></a><span class="co">#&gt; (! worth a look, i information, OK no concern.) Checks inform, they do not decide; see residplot().</span></span></code></pre></div>
-<p>Rows marked <code>!</code> are worth a look. Here none are. The notes
+<p>Rows marked <code>!</code> are worth a look; here none are. The notes
 say what each row means for the analysis:</p>
 <ul>
 <li>the normality test of the block effects gives p = 0.03, but six
@@ -495,13 +497,13 @@ random and the genotype means borrow information between blocks:</p>
 <span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; Residuals</span></span>
 <span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt;   OK Outliers (|residual| &gt; 3)               0 of 72 (expected 0.2)            </span></span>
-<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt;   OK Normality of residuals                  Shapiro-Wilk                 0.013</span></span>
-<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="co">#&gt;   OK Normality of random effects: rep:block  Shapiro-Wilk, 18 levels      0.253</span></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt;   OK Normality of residuals                  Shapiro-Wilk               0.01274</span></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="co">#&gt;   OK Normality of random effects: rep:block  Shapiro-Wilk, 18 levels    0.25299</span></span>
 <span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="co">#&gt; Variance</span></span>
-<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: rep                    SD ratio 1.93 (R1 / R3)      0.187</span></span>
-<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: gen                    SD ratio 18.79 (G05 / G07)   0.837</span></span>
-<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="co">#&gt;   OK Spread vs fitted values                 Spearman rho 0.01            0.932</span></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: rep                    SD ratio 1.93 (R1 / R3)    0.18680</span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: gen                    SD ratio 18.79 (G05 / G07) 0.83715</span></span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="co">#&gt;   OK Spread vs fitted values                 Spearman rho 0.01          0.93206</span></span>
 <span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co">#&gt; Design</span></span>
 <span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="co">#&gt;   OK Balance of cells                        balanced (1 per cell)             </span></span>
@@ -518,14 +520,109 @@ with 3 plots per genotype these SDs are each from 3 values, and the test
 <div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">residplot</span>(fa)</span></code></pre></div>
 <p><img role="img" aria-label="Four diagnostic plots of the alpha-lattice model" src="data:image/png;base64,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" alt="Four diagnostic plots of the alpha-lattice model" /></p>
 <p>Block R2:B1 has the lowest predicted block effect, labelled in panel
-3. Since the genotypes are compared within blocks, the standard errors
-of differences depend on whether two genotypes met in a block; they
-range from 0.262 to 0.277 (mean 0.271, as SAS PROC MIXED with
+3. Because genotypes are compared within blocks, the standard error of a
+difference depends on whether the two genotypes met in a block: it
+ranges from 0.262 to 0.277 (mean 0.271, as SAS PROC MIXED with
 <code>DDFM=KR</code>):</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>pa <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fa, <span class="st">&quot;gen&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">summary</span>(pa<span class="sc">$</span>pairs<span class="sc">$</span>std.error)</span>
-<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
-<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt;  0.2618  0.2631  0.2748  0.2708  0.2761  0.2773</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>pa <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fa, <span class="st">&quot;gen&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">summary</span>(pa)</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;gen&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt;  gen estimate std.error    df conf.low conf.high    group</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt;  G01    5.108    0.1995 44.10    4.706     5.510 a       </span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt;  G02    4.479    0.1995 44.10    4.076     4.881 bcdef   </span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt;  G03    3.499    0.1995 44.10    3.097     3.901 g       </span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt;  G04    4.490    0.1995 44.10    4.088     4.892 bcdef   </span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co">#&gt;  G05    5.037    0.1994 44.05    4.635     5.439 a      h</span></span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a><span class="co">#&gt;  G06    4.537    0.1994 44.05    4.135     4.939 bcdef h </span></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a><span class="co">#&gt;  G07    4.111    0.1995 44.10    3.709     4.513 b  e    </span></span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="co">#&gt;  G08    4.528    0.1995 44.10    4.126     4.930 bcdef h </span></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co">#&gt;  G09    3.502    0.1994 44.05    3.100     3.904 g i     </span></span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a><span class="co">#&gt;  G10    4.373    0.1995 44.10    3.971     4.775 bcde    </span></span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a><span class="co">#&gt;  G11    4.283    0.1995 44.10    3.881     4.685 bc e    </span></span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a><span class="co">#&gt;  G12    4.755    0.1995 44.10    4.353     5.157 a cd f h</span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a><span class="co">#&gt;  G13    4.758    0.1994 44.05    4.356     5.160 a cd f h</span></span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a><span class="co">#&gt;  G14    4.776    0.1994 44.05    4.374     5.178 a cd f h</span></span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a><span class="co">#&gt;  G15    4.969    0.1994 44.05    4.567     5.371 a    f h</span></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a><span class="co">#&gt;  G16    4.730    0.1995 44.10    4.328     5.132 a cd f h</span></span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a><span class="co">#&gt;  G17    4.603    0.1994 44.05    4.201     5.004 abcd f h</span></span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a><span class="co">#&gt;  G18    4.362    0.1995 44.10    3.960     4.764 bcde    </span></span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a><span class="co">#&gt;  G19    4.840    0.1994 44.05    4.438     5.242 a  d f h</span></span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a><span class="co">#&gt;  G20    4.040    0.1994 44.05    3.638     4.442 e   i   </span></span>
+<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a><span class="co">#&gt;  G21    4.795    0.1994 44.05    4.393     5.197 a cd f h</span></span>
+<span id="cb5-28"><a href="#cb5-28" tabindex="-1"></a><span class="co">#&gt;  G22    4.528    0.1994 44.05    4.126     4.929 bcdef h </span></span>
+<span id="cb5-29"><a href="#cb5-29" tabindex="-1"></a><span class="co">#&gt;  G23    4.252    0.1994 44.05    3.851     4.654 bc e    </span></span>
+<span id="cb5-30"><a href="#cb5-30" tabindex="-1"></a><span class="co">#&gt;  G24    4.154    0.1995 44.10    3.752     4.556 b  e    </span></span>
+<span id="cb5-31"><a href="#cb5-31" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-32"><a href="#cb5-32" tabindex="-1"></a><span class="co">#&gt; 276 pairwise comparisons; 92 with p &lt; 0.05.</span></span>
+<span id="cb5-33"><a href="#cb5-33" tabindex="-1"></a><span class="co">#&gt;   contrast  estimate std.error    df conf.low conf.high statistic   p.value</span></span>
+<span id="cb5-34"><a href="#cb5-34" tabindex="-1"></a><span class="co">#&gt;  G01 - G02  0.629167    0.2763 38.23  0.06997  1.188365   2.27725   0.02845</span></span>
+<span id="cb5-35"><a href="#cb5-35" tabindex="-1"></a><span class="co">#&gt;  G01 - G03  1.608500    0.2749 37.65  1.05182  2.165178   5.85118   &lt; 1e-04</span></span>
+<span id="cb5-36"><a href="#cb5-36" tabindex="-1"></a><span class="co">#&gt;  G02 - G03  0.979332    0.2749 37.65  0.42265  1.536011   3.56248  0.001017</span></span>
+<span id="cb5-37"><a href="#cb5-37" tabindex="-1"></a><span class="co">#&gt;  G01 - G04  0.617605    0.2749 37.65  0.06093  1.174283   2.24664   0.03061</span></span>
+<span id="cb5-38"><a href="#cb5-38" tabindex="-1"></a><span class="co">#&gt;  G02 - G04 -0.011562    0.2752 37.82 -0.56872  0.545596  -0.04202    0.9667</span></span>
+<span id="cb5-39"><a href="#cb5-39" tabindex="-1"></a><span class="co">#&gt;  G03 - G04 -0.990895    0.2763 38.23 -1.55009 -0.431697  -3.58651 0.0009374</span></span>
+<span id="cb5-40"><a href="#cb5-40" tabindex="-1"></a><span class="co">#&gt;  G01 - G05  0.070489    0.2619 34.81 -0.46121  0.602187   0.26919    0.7894</span></span>
+<span id="cb5-41"><a href="#cb5-41" tabindex="-1"></a><span class="co">#&gt;  G02 - G05 -0.558678    0.2749 37.67 -1.11538 -0.001979  -2.03218   0.04923</span></span>
+<span id="cb5-42"><a href="#cb5-42" tabindex="-1"></a><span class="co">#&gt;  G03 - G05 -1.538011    0.2641 35.73 -2.07373 -1.002292  -5.82402   &lt; 1e-04</span></span>
+<span id="cb5-43"><a href="#cb5-43" tabindex="-1"></a><span class="co">#&gt;  G04 - G05 -0.547116    0.2631 35.33 -1.08097 -0.013263  -2.07985   0.04486</span></span>
+<span id="cb5-44"><a href="#cb5-44" tabindex="-1"></a><span class="co">#&gt;  G01 - G06  0.571037    0.2749 37.67  0.01434  1.127737   2.07714   0.04466</span></span>
+<span id="cb5-45"><a href="#cb5-45" tabindex="-1"></a><span class="co">#&gt;  G02 - G06 -0.058130    0.2771 38.50 -0.61888  0.502622  -0.20977     0.835</span></span>
+<span id="cb5-46"><a href="#cb5-46" tabindex="-1"></a><span class="co">#&gt;  G03 - G06 -1.037462    0.2761 38.11 -1.59626 -0.478665  -3.75813  0.000573</span></span>
+<span id="cb5-47"><a href="#cb5-47" tabindex="-1"></a><span class="co">#&gt;  G04 - G06 -0.046568    0.2641 35.73 -0.58229  0.489151  -0.17634     0.861</span></span>
+<span id="cb5-48"><a href="#cb5-48" tabindex="-1"></a><span class="co">#&gt;  G05 - G06  0.500548    0.2760 38.10 -0.05823  1.059325   1.81329   0.07767</span></span>
+<span id="cb5-49"><a href="#cb5-49" tabindex="-1"></a><span class="co">#&gt;  G01 - G07  0.996563    0.2619 34.81  0.46487  1.528260   3.80578 0.0005486</span></span>
+<span id="cb5-50"><a href="#cb5-50" tabindex="-1"></a><span class="co">#&gt;  G02 - G07  0.367396    0.2773 38.57 -0.19362  0.928409   1.32509    0.1929</span></span>
+<span id="cb5-51"><a href="#cb5-51" tabindex="-1"></a><span class="co">#&gt;  G03 - G07 -0.611937    0.2621 34.98 -1.14408 -0.079792  -2.33455   0.02543</span></span>
+<span id="cb5-52"><a href="#cb5-52" tabindex="-1"></a><span class="co">#&gt;  G04 - G07  0.378958    0.2750 37.70 -0.17786  0.935775   1.37812    0.1763</span></span>
+<span id="cb5-53"><a href="#cb5-53" tabindex="-1"></a><span class="co">#&gt;  G05 - G07  0.926074    0.2630 35.28  0.39236  1.459783   3.52158  0.001206</span></span>
+<span id="cb5-54"><a href="#cb5-54" tabindex="-1"></a><span class="co">#&gt;  G06 - G07  0.425526    0.2631 35.34 -0.10835  0.959399   1.61755    0.1147</span></span>
+<span id="cb5-55"><a href="#cb5-55" tabindex="-1"></a><span class="co">#&gt;  G01 - G08  0.580066    0.2750 37.70  0.02325  1.136883   2.10947    0.0416</span></span>
+<span id="cb5-56"><a href="#cb5-56" tabindex="-1"></a><span class="co">#&gt;  G02 - G08 -0.049102    0.2621 34.98 -0.58125  0.483043  -0.18732    0.8525</span></span>
+<span id="cb5-57"><a href="#cb5-57" tabindex="-1"></a><span class="co">#&gt;  G03 - G08 -1.028434    0.2619 34.81 -1.56013 -0.496737  -3.92749 0.0003873</span></span>
+<span id="cb5-58"><a href="#cb5-58" tabindex="-1"></a><span class="co">#&gt;  G04 - G08 -0.037539    0.2643 35.85 -0.57357  0.498488  -0.14205    0.8878</span></span>
+<span id="cb5-59"><a href="#cb5-59" tabindex="-1"></a><span class="co">#&gt;  G05 - G08  0.509577    0.2747 37.56 -0.04682  1.065974   1.85475   0.07149</span></span>
+<span id="cb5-60"><a href="#cb5-60" tabindex="-1"></a><span class="co">#&gt;  G06 - G08  0.009028    0.2763 38.24 -0.55019  0.568246   0.03268    0.9741</span></span>
+<span id="cb5-61"><a href="#cb5-61" tabindex="-1"></a><span class="co">#&gt;  G07 - G08 -0.416498    0.2749 37.65 -0.97318  0.140180  -1.51508    0.1381</span></span>
+<span id="cb5-62"><a href="#cb5-62" tabindex="-1"></a><span class="co">#&gt;  G01 - G09  1.605518    0.2631 35.34  1.07165  2.139391   6.10303   &lt; 1e-04</span></span>
+<span id="cb5-63"><a href="#cb5-63" tabindex="-1"></a><span class="co">#&gt;  G02 - G09  0.976351    0.2630 35.28  0.44264  1.510060   3.71277 0.0007047</span></span>
+<span id="cb5-64"><a href="#cb5-64" tabindex="-1"></a><span class="co">#&gt;  G03 - G09 -0.002981    0.2747 37.56 -0.55938  0.553416  -0.01085    0.9914</span></span>
+<span id="cb5-65"><a href="#cb5-65" tabindex="-1"></a><span class="co">#&gt;  G04 - G09  0.987913    0.2763 38.24  0.42870  1.547131   3.57555  0.000967</span></span>
+<span id="cb5-66"><a href="#cb5-66" tabindex="-1"></a><span class="co">#&gt;  G05 - G09  1.535029    0.2639 35.64  0.99959  2.070465   5.81637   &lt; 1e-04</span></span>
+<span id="cb5-67"><a href="#cb5-67" tabindex="-1"></a><span class="co">#&gt;  G06 - G09  1.034481    0.2643 35.85  0.49845  1.570508   3.91459 0.0003884</span></span>
+<span id="cb5-68"><a href="#cb5-68" tabindex="-1"></a><span class="co">#&gt;  G07 - G09  0.608955    0.2749 37.67  0.05226  1.165654   2.21506   0.03288</span></span>
+<span id="cb5-69"><a href="#cb5-69" tabindex="-1"></a><span class="co">#&gt;  G08 - G09  1.025453    0.2641 35.73  0.48973  1.561171   3.88311  0.000427</span></span>
+<span id="cb5-70"><a href="#cb5-70" tabindex="-1"></a><span class="co">#&gt;  G01 - G10  0.734500    0.2643 35.85  0.19847  1.270527   2.77943  0.008616</span></span>
+<span id="cb5-71"><a href="#cb5-71" tabindex="-1"></a><span class="co">#&gt;  G02 - G10  0.105333    0.2619 34.81 -0.42636  0.637029   0.40225      0.69</span></span>
+<span id="cb5-72"><a href="#cb5-72" tabindex="-1"></a><span class="co">#&gt;  G03 - G10 -0.874000    0.2750 37.70 -1.43082 -0.317183  -3.17840  0.002955</span></span>
+<span id="cb5-73"><a href="#cb5-73" tabindex="-1"></a><span class="co">#&gt;  G04 - G10  0.116895    0.2770 38.45 -0.44372  0.677509   0.42195    0.6754</span></span>
+<span id="cb5-74"><a href="#cb5-74" tabindex="-1"></a><span class="co">#&gt;  G05 - G10  0.664011    0.2631 35.34  0.13014  1.197884   2.52409   0.01624</span></span>
+<span id="cb5-75"><a href="#cb5-75" tabindex="-1"></a><span class="co">#&gt;  G06 - G10  0.163463    0.2771 38.49 -0.39727  0.724195   0.58990    0.5587</span></span>
+<span id="cb5-76"><a href="#cb5-76" tabindex="-1"></a><span class="co">#&gt;  G07 - G10 -0.262063    0.2763 38.23 -0.82126  0.297134  -0.94853    0.3488</span></span>
+<span id="cb5-77"><a href="#cb5-77" tabindex="-1"></a><span class="co">#&gt;  G08 - G10  0.154434    0.2749 37.65 -0.40224  0.711112   0.56178    0.5776</span></span>
+<span id="cb5-78"><a href="#cb5-78" tabindex="-1"></a><span class="co">#&gt;  G09 - G10 -0.871018    0.2619 34.81 -1.40272 -0.339321  -3.32633  0.002084</span></span>
+<span id="cb5-79"><a href="#cb5-79" tabindex="-1"></a><span class="co">#&gt;  G01 - G11  0.824435    0.2621 34.98  0.29229  1.356580   3.14524  0.003379</span></span>
+<span id="cb5-80"><a href="#cb5-80" tabindex="-1"></a><span class="co">#&gt;  G02 - G11  0.195268    0.2770 38.45 -0.36535  0.755882   0.70484    0.4852</span></span>
+<span id="cb5-81"><a href="#cb5-81" tabindex="-1"></a><span class="co">#&gt;  G03 - G11 -0.784065    0.2773 38.57 -1.34508 -0.223051  -2.82789  0.007392</span></span>
+<span id="cb5-82"><a href="#cb5-82" tabindex="-1"></a><span class="co">#&gt;  G04 - G11  0.206830    0.2619 34.81 -0.32487  0.738527   0.78987     0.435</span></span>
+<span id="cb5-83"><a href="#cb5-83" tabindex="-1"></a><span class="co">#&gt;  G05 - G11  0.753946    0.2629 35.24  0.22036  1.287534   2.86779  0.006936</span></span>
+<span id="cb5-84"><a href="#cb5-84" tabindex="-1"></a><span class="co">#&gt; ... 226 more rows: the pairs element (tidy(x, &quot;pairs&quot;)) has them all.</span></span>
+<span id="cb5-85"><a href="#cb5-85" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-86"><a href="#cb5-86" tabindex="-1"></a><span class="co">#&gt; SED: min 0.2618, mean 0.2708, max 0.2773</span></span>
+<span id="cb5-87"><a href="#cb5-87" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 0.5316, mean 0.5487, max 0.561 (they differ: use each pair&#39;s p-value or LSD)</span></span>
+<span id="cb5-88"><a href="#cb5-88" tabindex="-1"></a><span class="co">#&gt; p-values: t tests, not adjusted.</span></span>
+<span id="cb5-89"><a href="#cb5-89" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).</span></span>
+<span id="cb5-90"><a href="#cb5-90" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-91"><a href="#cb5-91" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb5-92"><a href="#cb5-92" tabindex="-1"></a><span class="co">#&gt; i 2 of 276 pairs are judged differently by the average LSD than by their</span></span>
+<span id="cb5-93"><a href="#cb5-93" tabindex="-1"></a><span class="co">#&gt;   own test (LSDs 0.532 to 0.561): use the p-values or pairs$lsd.</span></span>
+<span id="cb5-94"><a href="#cb5-94" tabindex="-1"></a><span class="co">#&gt; i 276 pairs tested without adjustment: some will be significant by chance.</span></span>
+<span id="cb5-95"><a href="#cb5-95" tabindex="-1"></a><span class="co">#&gt;   If they are a family, use adj = &quot;holm&quot; (any design) or &quot;tukey&quot;/&quot;mvt&quot; (all</span></span>
+<span id="cb5-96"><a href="#cb5-96" tabindex="-1"></a><span class="co">#&gt;   pairs).</span></span>
+<span id="cb5-97"><a href="#cb5-97" tabindex="-1"></a><span class="fu">summary</span>(pa<span class="sc">$</span>pairs<span class="sc">$</span>std.error)</span>
+<span id="cb5-98"><a href="#cb5-98" tabindex="-1"></a><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
+<span id="cb5-99"><a href="#cb5-99" tabindex="-1"></a><span class="co">#&gt;  0.2618  0.2631  0.2748  0.2708  0.2761  0.2773</span></span></code></pre></div>
 </div>
 <div id="counts-overdispersion" class="section level2">
 <h2>Counts: overdispersion</h2>
@@ -541,20 +638,20 @@ as a Poisson model:</p>
 <span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt; Residuals</span></span>
 <span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt;   !  Outliers (|residual| &gt; 3)             6 of 54 (expected 0.1): 5...        </span></span>
 <span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt;   OK Influence (Cook&#39;s distance)           largest 0.341 (5)                   </span></span>
-<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="co">#&gt;   OK Normality of residuals (quantile)     Shapiro-Wilk                   0.296</span></span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="co">#&gt;   OK Normality of residuals (quantile)     Shapiro-Wilk                 0.29606</span></span>
 <span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a><span class="co">#&gt; Variance</span></span>
-<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: wool                 SD ratio 1.41 (A / B)          0.023</span></span>
-<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: tension              SD ratio 1.42 (L / H)          0.171</span></span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: wool                 SD ratio 1.41 (A / B)        0.02269</span></span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: tension              SD ratio 1.42 (L / H)        0.17055</span></span>
 <span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a><span class="co">#&gt; Distribution</span></span>
-<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a><span class="co">#&gt;   !  Dispersion (Pearson chi-square / df)  3.76 on 48 df                 &lt;1e-04</span></span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a><span class="co">#&gt;   !  Dispersion (Pearson chi-square / df)  3.76 on 48 df                &lt; 1e-04</span></span>
 <span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a><span class="co">#&gt; Design</span></span>
 <span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a><span class="co">#&gt;   OK Balance of cells                      balanced (9 per cell)               </span></span>
 <span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a><span class="co">#&gt; Terms</span></span>
-<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a><span class="co">#&gt;   OK Interaction: wool:tension             Type III test                 &lt;1e-04</span></span>
+<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a><span class="co">#&gt;   OK Interaction: wool:tension             Type III test                &lt; 1e-04</span></span>
 <span id="cb6-25"><a href="#cb6-25" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb6-26"><a href="#cb6-26" tabindex="-1"></a><span class="co">#&gt; Notes</span></span>
 <span id="cb6-27"><a href="#cb6-27" tabindex="-1"></a><span class="co">#&gt; ! Outliers (|residual| &gt; 3): 6 of 54 (expected 0.1): 5 (3.6), 24 (3.4), 4</span></span>
@@ -588,20 +685,20 @@ mean:</p>
 <span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="co">#&gt; Residuals</span></span>
 <span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a><span class="co">#&gt;   OK Outliers (|residual| &gt; 3)             0 of 54 (expected 0.1)              </span></span>
 <span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a><span class="co">#&gt;   OK Influence (Cook&#39;s distance)           largest 0.107 (24)                  </span></span>
-<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="co">#&gt;   OK Normality of residuals (quantile)     Shapiro-Wilk                   0.229</span></span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="co">#&gt;   OK Normality of residuals (quantile)     Shapiro-Wilk                 0.22937</span></span>
 <span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a><span class="co">#&gt; Variance</span></span>
-<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: wool                 SD ratio 1.32 (A / B)          0.044</span></span>
-<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: tension              SD ratio 1.19 (L / H)          0.531</span></span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: wool                 SD ratio 1.32 (A / B)        0.04361</span></span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a><span class="co">#&gt;   OK Equal variances: tension              SD ratio 1.19 (L / H)        0.53075</span></span>
 <span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a><span class="co">#&gt; Distribution</span></span>
-<span id="cb8-18"><a href="#cb8-18" tabindex="-1"></a><span class="co">#&gt;   OK Dispersion (Pearson chi-square / df)  1.08 on 48 df                  0.327</span></span>
+<span id="cb8-18"><a href="#cb8-18" tabindex="-1"></a><span class="co">#&gt;   OK Dispersion (Pearson chi-square / df)  1.08 on 48 df                0.32725</span></span>
 <span id="cb8-19"><a href="#cb8-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb8-20"><a href="#cb8-20" tabindex="-1"></a><span class="co">#&gt; Design</span></span>
 <span id="cb8-21"><a href="#cb8-21" tabindex="-1"></a><span class="co">#&gt;   OK Balance of cells                      balanced (9 per cell)               </span></span>
 <span id="cb8-22"><a href="#cb8-22" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb8-23"><a href="#cb8-23" tabindex="-1"></a><span class="co">#&gt; Terms</span></span>
-<span id="cb8-24"><a href="#cb8-24" tabindex="-1"></a><span class="co">#&gt;   OK Interaction: wool:tension             Type III test                  0.017</span></span>
+<span id="cb8-24"><a href="#cb8-24" tabindex="-1"></a><span class="co">#&gt;   OK Interaction: wool:tension             Type III test                0.01652</span></span>
 <span id="cb8-25"><a href="#cb8-25" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb8-26"><a href="#cb8-26" tabindex="-1"></a><span class="co">#&gt; Notes</span></span>
 <span id="cb8-27"><a href="#cb8-27" tabindex="-1"></a><span class="co">#&gt; - Interaction: wool:tension: The effect of one factor depends on the other:</span></span>
@@ -610,18 +707,51 @@ mean:</p>
 <span id="cb8-30"><a href="#cb8-30" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb8-31"><a href="#cb8-31" tabindex="-1"></a><span class="co">#&gt; Nothing flagged.</span></span>
 <span id="cb8-32"><a href="#cb8-32" tabindex="-1"></a><span class="co">#&gt; (! worth a look, i information, OK no concern.) Checks inform, they do not decide; see residplot().</span></span></code></pre></div>
-<p>No outliers remain. The interaction is still there, so compare the
-wools within each tension:</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>pm_nb <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(nb, <span class="st">&quot;wool:tension&quot;</span>, <span class="at">atvar =</span> <span class="st">&quot;tension&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>pm_nb<span class="sc">$</span>pairs[<span class="sc">!</span><span class="fu">is.na</span>(pm_nb<span class="sc">$</span>pairs<span class="sc">$</span>by), <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;ratio&quot;</span>, <span class="st">&quot;ratio.conf.low&quot;</span>,</span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>                                      <span class="st">&quot;ratio.conf.high&quot;</span>, <span class="st">&quot;p.value&quot;</span>)]</span>
-<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="co">#&gt;   level1 level2     ratio ratio.conf.low ratio.conf.high     p.value</span></span>
-<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="co">#&gt; 1    A:L    B:L 1.5787402      1.1593116        2.149914 0.003752862</span></span>
-<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="co">#&gt; 2    A:M    B:M 0.8339768      0.6047698        1.150053 0.268175808</span></span>
-<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a><span class="co">#&gt; 3    A:H    B:H 1.3076923      0.9374866        1.824089 0.114150116</span></span></code></pre></div>
+<p>No outliers remain and the dispersion is 1.08. The interaction is
+still there (p = 0.017), so compare the wools within each tension:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>pm_nb <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(nb, <span class="st">&quot;wool:tension&quot;</span>, <span class="at">atvar =</span> <span class="st">&quot;tension&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="fu">summary</span>(pm_nb)</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;wool:tension&#39; (negbin model; df: asymptotic (z))</span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="co">#&gt;  tension wool estimate std.error  df conf.low conf.high response</span></span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a><span class="co">#&gt;        L    A    3.797    0.1081 Inf    3.585     4.009    44.56</span></span>
+<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a><span class="co">#&gt;        L    B    3.340    0.1146 Inf    3.115     3.565    28.22</span></span>
+<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a><span class="co">#&gt;        M    A    3.178    0.1176 Inf    2.948     3.409    24.00</span></span>
+<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a><span class="co">#&gt;        M    B    3.360    0.1143 Inf    3.136     3.584    28.78</span></span>
+<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a><span class="co">#&gt;        H    A    3.201    0.1171 Inf    2.971     3.431    24.56</span></span>
+<span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a><span class="co">#&gt;        H    B    2.933    0.1229 Inf    2.692     3.174    18.78</span></span>
+<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a><span class="co">#&gt;  response.std.error response.conf.low response.conf.high group</span></span>
+<span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a><span class="co">#&gt;               4.817             36.05              55.07    a </span></span>
+<span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a><span class="co">#&gt;               3.234             22.54              35.33     b</span></span>
+<span id="cb9-16"><a href="#cb9-16" tabindex="-1"></a><span class="co">#&gt;               2.822             19.06              30.22    a </span></span>
+<span id="cb9-17"><a href="#cb9-17" tabindex="-1"></a><span class="co">#&gt;               3.288             23.00              36.00    a </span></span>
+<span id="cb9-18"><a href="#cb9-18" tabindex="-1"></a><span class="co">#&gt;               2.876             19.52              30.89    a </span></span>
+<span id="cb9-19"><a href="#cb9-19" tabindex="-1"></a><span class="co">#&gt;               2.308             14.76              23.89    a </span></span>
+<span id="cb9-20"><a href="#cb9-20" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb9-21"><a href="#cb9-21" tabindex="-1"></a><span class="co">#&gt; 3 pairwise comparisons within each level of tension; 1 with p &lt; 0.05.</span></span>
+<span id="cb9-22"><a href="#cb9-22" tabindex="-1"></a><span class="co">#&gt;  by contrast estimate std.error  df conf.low conf.high statistic  p.value ratio</span></span>
+<span id="cb9-23"><a href="#cb9-23" tabindex="-1"></a><span class="co">#&gt;   L    A - B   0.4566    0.1576 Inf  0.14783    0.7654     2.898 0.003753 1.579</span></span>
+<span id="cb9-24"><a href="#cb9-24" tabindex="-1"></a><span class="co">#&gt;   M    A - B  -0.1815    0.1640 Inf -0.50291    0.1398    -1.107   0.2682 0.834</span></span>
+<span id="cb9-25"><a href="#cb9-25" tabindex="-1"></a><span class="co">#&gt;   H    A - B   0.2683    0.1698 Inf -0.06455    0.6011     1.580   0.1142 1.308</span></span>
+<span id="cb9-26"><a href="#cb9-26" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb9-27"><a href="#cb9-27" tabindex="-1"></a><span class="co">#&gt; SED: min 0.1576, mean 0.1638, max 0.1698</span></span>
+<span id="cb9-28"><a href="#cb9-28" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 0.3088, mean 0.321, max 0.3328 (they differ: use each pair&#39;s p-value or LSD)</span></span>
+<span id="cb9-29"><a href="#cb9-29" tabindex="-1"></a><span class="co">#&gt; p-values: z tests, not adjusted.</span></span>
+<span id="cb9-30"><a href="#cb9-30" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level within each level of tension (not evidence that they are equal).</span></span>
+<span id="cb9-31"><a href="#cb9-31" tabindex="-1"></a><span class="co">#&gt; Back-transformed by the inverse link: &#39;response&#39; is the mean.</span></span>
+<span id="cb9-32"><a href="#cb9-32" tabindex="-1"></a>pm_nb<span class="sc">$</span>pairs[<span class="sc">!</span><span class="fu">is.na</span>(pm_nb<span class="sc">$</span>pairs<span class="sc">$</span>by), <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;ratio&quot;</span>, <span class="st">&quot;ratio.conf.low&quot;</span>,</span>
+<span id="cb9-33"><a href="#cb9-33" tabindex="-1"></a>                                      <span class="st">&quot;ratio.conf.high&quot;</span>, <span class="st">&quot;p.value&quot;</span>)]</span>
+<span id="cb9-34"><a href="#cb9-34" tabindex="-1"></a><span class="co">#&gt;   level1 level2     ratio ratio.conf.low ratio.conf.high     p.value</span></span>
+<span id="cb9-35"><a href="#cb9-35" tabindex="-1"></a><span class="co">#&gt; 1    A:L    B:L 1.5787402      1.1593116        2.149914 0.003752862</span></span>
+<span id="cb9-36"><a href="#cb9-36" tabindex="-1"></a><span class="co">#&gt; 2    A:M    B:M 0.8339768      0.6047698        1.150053 0.268175808</span></span>
+<span id="cb9-37"><a href="#cb9-37" tabindex="-1"></a><span class="co">#&gt; 3    A:H    B:H 1.3076923      0.9374866        1.824089 0.114150116</span></span></code></pre></div>
 <p>For a Poisson, binomial or negative binomial model, the tests are z
 tests: the dispersion is known, so the residual df do not apply
-(<code>settings$df_method</code> is <code>&quot;asymptotic (z)&quot;</code>).</p>
+(<code>settings$df_method</code> is <code>&quot;asymptotic (z)&quot;</code>). Wool
+A had 1.58 times as many breaks as wool B at low tension (95% limits
+1.16 to 2.15); at medium and high tension the data do not show a
+difference.</p>
 </div>
 <div id="interactive-plots" class="section level2">
 <h2>Interactive plots</h2>
@@ -650,13 +780,23 @@ the SD ratios in <code>pm_check()</code> say it in numbers.</li>
 <code>lm</code>, <code>aov</code> and <code>glm</code>. For mixed
 models, <code>CookD()</code> finds the observations or groups that
 change the estimates most.</li>
+<li><strong>Spatial trends.</strong> In field trials, neighbouring plots
+can be more alike than the model allows; <code>residvariogram()</code>
+checks this (article <a href="https://dongwenluo.github.io/predictmeans/articles/spatial.html">Spatial
+analysis of a field trial</a>).</li>
 </ul>
 <p>When a check fails, the usual remedies are a transformation
 (<code>trans</code> in <code>predictmeans()</code> then back-transforms
-the means), a variance structure (<code>gls</code> or <code>lme</code>
-with <code>weights</code>), a different distribution (negative binomial,
+the means;
+<code>vignette(&quot;response-scale&quot;, package = &quot;predictmeans&quot;)</code>), a
+variance structure (<code>gls</code> or <code>lme</code> with
+<code>weights</code>), a different distribution (negative binomial,
 <code>glmmTMB</code>), or a robust or permutation analysis
-(<code>vignette(&quot;resampling&quot;, package = &quot;predictmeans&quot;)</code>).</p>
+(<code>vcov = &quot;HC3&quot;</code> in
+<code>vignette(&quot;contrasts&quot;, package = &quot;predictmeans&quot;)</code>;
+<code>vignette(&quot;resampling&quot;, package = &quot;predictmeans&quot;)</code>). The
+results of <code>predictmeans()</code> also carry advice from the fit
+and the data: read it with <code>advice()</code>.</p>
 </div>
 
 

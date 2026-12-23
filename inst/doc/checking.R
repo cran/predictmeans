@@ -21,7 +21,8 @@ pm_check(fa)
 residplot(fa)
 
 ## -----------------------------------------------------------------------------
-pa <- predictmeans(fa, "gen", pairwise = TRUE)
+pa <- predictmeans(fa, "gen", adj = "none")
+summary(pa)
 summary(pa$pairs$std.error)
 
 ## -----------------------------------------------------------------------------
@@ -36,7 +37,8 @@ nb <- MASS::glm.nb(breaks ~ wool * tension, data = warpbreaks)
 pm_check(nb)
 
 ## -----------------------------------------------------------------------------
-pm_nb <- predictmeans(nb, "wool:tension", atvar = "tension", pairwise = TRUE)
+pm_nb <- predictmeans(nb, "wool:tension", atvar = "tension", adj = "none")
+summary(pm_nb)
 pm_nb$pairs[!is.na(pm_nb$pairs$by), c("level1", "level2", "ratio", "ratio.conf.low",
                                       "ratio.conf.high", "p.value")]
 

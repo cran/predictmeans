@@ -29,7 +29,7 @@
 #' @return Invisibly, the Cook's distances (named by observation or group).
 #' @seealso \code{\link{residplot}}, \code{\link{pm_check}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #' library(predictmeans)
 #' Oats$nitro <- factor(Oats$nitro)
@@ -41,6 +41,7 @@ NULL
 
 #' @export
 CookD <- function (model, group=NULL, plot=TRUE, id=3, ...) {
+  pm_unsupported_stop(model)                      # scam, gss, SpATS, fields, rms (R/foreign.R)
   pm_bayes_refuse(model, "CookD()")                  # (Bayesian fits: R/bayes.R)
   # arguments removed in 2.0 stop with their 2.0 spelling (R/defunct.R)
   pm_defunct("CookD", match.call(), strict = TRUE, formals_of = formals(sys.function()))

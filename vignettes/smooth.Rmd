@@ -56,7 +56,7 @@ own variance.
 | `s(x1, x2)`, `s(x1, x2, bs = "ztps")` | surface |
 | `t2(x1, x2)` | tensor-product surface (covariates on different scales), a variance per penalty; `te()` is fitted as `t2()` |
 | `s(x, bs = "user", xt = list(basis = f))` | a basis of your own, `f(x)` (checked before the fit) |
-| `(s(x, k = 10) \| g)` | random curve per subject: `(x \| g)` + a spline deviation |
+| <code>(s(x, k = 10) &#124; g)</code> | random curve per subject: <code>(x &#124; g)</code> + a spline deviation |
 
 `?semireg` has the full table. `anova(fm)` gives the tests of the
 fixed effects (Type III, Kenward-Roger df) and, for each smooth term, the likelihood ratio
@@ -68,34 +68,27 @@ Its p-value is conservative; near your level use `anova(fm, joint_method = "boot
 
 ``` r
 anova(fm)
-#> Analysis of Deviance Table (Type III Wald F tests with Kenward-Roger df)
-#> 
-#> Response: rate
-#> 
-#> Advice:
-#> ! A numeric covariate is in an interaction: Type III tests of the other
-#>   terms are at covariate = 0; centre the covariate if 0 is not a meaningful
-#>   value.
-#> 
-#>                    F Df Df.res    Pr(>F)    
-#> (Intercept) 212.0341  1 19.128 8.352e-12 ***
-#> QB            7.4995  1 19.128     0.013 *  
-#> QB:pressure 850.3973  2 19.130 < 2.2e-16 ***
-#> ---
-#> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-#> 
-#> Smooth terms: likelihood ratio tests of variance = 0 (the curve is its straight-line part);
-#> reference: exact restricted LRT for the only random effect of a gaussian fit, otherwise 0.5 chi2(0) + 0.5 chi2(1)
-#> rows 'jointly': a set of blocks (all blocks of a smooth by default) tested at once; reference in column test
-#>                               term variance logLik logLik.without   LRT p.value
-#>                   s_pressure_QB200    28.92 -355.6         -476.4 241.5  <2e-16
-#>                   s_pressure_QB300    24.53 -355.6         -468.3 225.3  <2e-16
-#>  s(pressure):QB (2 blocks jointly)       NA -355.6         -505.2 299.2  <2e-16
-#>                            test
-#>       0.5 chi2(0) + 0.5 chi2(1)
-#>       0.5 chi2(0) + 0.5 chi2(1)
-#>  binomial mixture of chi2(0..2)
 ```
+
+
+| Term | F | Df | Df.res | Pr(>F) |
+| :-- | --: | --: | --: | --: |
+| QB | 7.50 | 1 | 19.1 | 0.013 |
+| QB:pressure | 850.44 | 2 | 19.1 | <0.001 |
+
+Analysis of Deviance Table (Type III Wald F tests with Kenward-Roger df). Response: rate.
+
+
+| Smooth | Variance | LRT | p |
+| :-- | --: | --: | --: |
+| s\_pressure\_QB200 | 28.92 | 241.52 | <0.001 |
+| s\_pressure\_QB300 | 24.53 | 225.29 | <0.001 |
+| s(pressure):QB (2 blocks jointly) |  | 299.20 | <0.001 |
+
+Likelihood ratio tests of variance = 0 (the curve is its straight-line part).\
+Reference distribution: 0.5 chi2(0) + 0.5 chi2(1) (s\_pressure\_QB200, s\_pressure\_QB300); binomial mixture of chi2(0..2) (s(pressure):QB (2 blocks jointly)).\
+Caution: A numeric covariate is in an interaction: Type III tests of the other terms are at covariate = 0; centre the covariate if 0 is not a meaningful value.
+
 
 ## Curves with confidence bands
 
@@ -107,14 +100,14 @@ cur
 #> 95% limits; Satterthwaite (fixed + smooth coefficients) df
 #>   QB pressure estimate std.error    df conf.low conf.high
 #>  200    0.235    2.720    1.0383 40.53   0.6225     4.818
-#>  200    0.240    3.030    1.0224 38.63   0.9612     5.098
+#>  200    0.240    3.030    1.0224 38.63   0.9612     5.099
 #>  200    0.245    3.340    1.0080 36.95   1.2971     5.382
 #>  200    0.250    3.650    0.9950 35.47   1.6305     5.669
-#>  200    0.255    3.960    0.9833 34.17   1.9616     5.957
+#>  200    0.255    3.960    0.9833 34.17   1.9617     5.957
 #>  200    0.260    4.270    0.9727 33.02   2.2906     6.248
 #>  200    0.280    5.508    0.9396 29.67   3.5886     7.428
 #>  200    0.285    5.818    0.9332 29.07   3.9093     7.726
-#>  200    0.290    6.127    0.9275 28.55   4.2286     8.025
+#>  200    0.290    6.127    0.9275 28.55   4.2287     8.025
 #>  200    0.292    6.253    0.9252 28.35   4.3586     8.147
 #> ... 220 more rows: as.data.frame(x) gives the table.
 #> autoplot(x) draws the plot (layouts: ?autoplot.pm_curves).
@@ -129,8 +122,8 @@ The result prints a summary and holds its tables in the layout of `predictmeans(
 (`autoplot()` as here, or `plot = TRUE`). The 1.x table is still in `cur$pred_df`.
 
 The band is pointwise: at each pressure it covers the true curve with 95% probability
-(`level = 0.05`). Before version 2.0 these limits were 90% limits; `level = 0.1` gives
-them. They are t limits with the Satterthwaite df of each point (column `df`), from the
+(`conf_level = 0.95`). Before version 2.0 these limits were 90% limits; `conf_level = 0.9`
+gives them. They are t limits with the Satterthwaite df of each point (column `df`), from the
 variance components of the design (here the dialyzers) and the residual.
 
 A **simultaneous** band covers the whole curve at once with 95% probability, so it is
@@ -143,12 +136,12 @@ p <- sim$means
 head(data.frame(pressure = p$pressure, df = p$df, pointwise = qt(0.975, p$df),
                 simultaneous = (p$adj.conf.high - p$estimate) / p$std.error))
 #>   pressure       df pointwise simultaneous
-#> 1    0.235 40.52902  2.020254     3.086432
-#> 2    0.240 38.62740  2.023315     3.095760
-#> 3    0.245 36.94818  2.026288     3.104843
-#> 4    0.250 35.46844  2.029150     3.113605
-#> 5    0.255 34.16641  2.031880     3.121983
-#> 6    0.260 33.02188  2.034464     3.129931
+#> 1    0.235 40.52936  2.020253     3.086423
+#> 2    0.240 38.62777  2.023314     3.095751
+#> 3    0.245 36.94856  2.026288     3.104834
+#> 4    0.250 35.46880  2.029149     3.113596
+#> 5    0.255 34.16676  2.031879     3.121974
+#> 6    0.260 33.02220  2.034463     3.129921
 autoplot(sim)
 ```
 
@@ -221,8 +214,7 @@ autoplot(slp)
 `contr` with `deriv` compares the slopes of two curves. The derivatives are those of the
 whole fitted curve (fixed and smooth parts), for any basis, and for the O'Sullivan basis
 equal the exact derivatives of the basis (`ZOSull(drv = )`). For generalized models they are on the link
-scale. In a simulation (`dev/sim-semipred-deriv.R` in the package sources) their bands
-covered the true slope and curvature 0.97-1.00 at the 95% level.
+scale. In a simulation their bands covered the true slope and curvature 0.97-1.00 at the 95% level.
 
 ## Means of factor levels
 
@@ -233,22 +225,24 @@ values given by name:
 
 ``` r
 predictmeans(fm, "QB")
-#> Predicted means of 'QB' from a semireg model (smooth terms included)
-#> 
-#>   QB estimate std.error    df conf.low conf.high estimable group
-#>  200    44.66    0.9740 29.45    42.66     46.65      TRUE    A 
-#>  300    51.21    0.9723 29.27    49.22     53.20      TRUE     B
-#> 
-#> Pairwise comparisons (t tests, Satterthwaite (fixed + smooth coefficients) df; p.adj: none)
-#> 
-#>  level1 level2 estimate std.error    df statistic   p.value     p.adj conf.low
-#>     200    300   -6.557     1.376 29.36    -4.764 4.748e-05 4.748e-05    -9.37
-#>  conf.high   lsd p.method
-#>     -3.744 2.813        t
+```
+
+
+| QB | Mean | SE | Lower 95% | Upper 95% |
+| :-- | --: | --: | --: | --: |
+| 200 | 44.66 | 0.97 | 42.66 | 46.65 |
+| 300 | 51.21 | 0.97 | 49.22 | 53.20 |
+
+Means at pressure = 1.538.\
+Degrees of freedom of the means (Satterthwaite (fixed + smooth coefficients)): 29.3 to 29.5 (mean 29.4); of the pairs: 29.4.\
+SED: 1.38; LSD (5%): 2.81.
+
+
+``` r
 predictmeans(fm, "QB", covariate = c(pressure = 1))$means
-#>    QB estimate std.error       df conf.low conf.high estimable group
-#> 1 200 36.30263 0.9244783 36.54661 34.42867  38.17658      TRUE     A
-#> 2 300 38.81293 0.9262650 36.79594 36.93579  40.69007      TRUE     A
+#>    QB estimate std.error       df conf.low conf.high estimable
+#> 1 200 36.30263 0.9244872 36.54526 34.42865  38.17660      TRUE
+#> 2 300 38.81293 0.9262742 36.79462 36.93576  40.69009      TRUE
 ```
 
 For gaussian fits the tests are t tests with Satterthwaite df (next section), and
@@ -268,9 +262,8 @@ comparisons rest on the whole-plot variation, so they have far fewer degrees of 
 than the 180 residual df. predictmeans gives them Satterthwaite df for the combination of
 fixed and smooth coefficients (as SAS does for estimates that involve random effects),
 from the variance components of the design with the smoothing parameters held at their
-estimates; normal-based tests would reject a true null hypothesis too often
-(`dev/sim-semireg-df.R` in the package sources), and normal bands of the curves cover
-0.91 instead of 0.95 (`dev/sim-semipred-df.R`).
+estimates; in simulations normal-based tests rejected a true null hypothesis too often,
+and normal bands of the curves covered 0.91 instead of 0.95.
 
 
 ``` r
@@ -280,12 +273,32 @@ sp$y <- 2 + sin(sp$t/2) + c(0, 0.5, 1)[sp$A]*sp$t/10 + rnorm(6, 0, 0.5)[sp$Block
   rnorm(18, 0, 0.4)[interaction(sp$Block, sp$A)] + rnorm(nrow(sp), 0, 0.3)
 fsp <- semireg(y ~ s(t, by = A, bs = "os", k = 6) + (1 | Block) + (1 | Block:A),
                data = sp)
-pm <- predictmeans(fsp, "A", covariate = c(t = 5), pairwise = TRUE)
+pm <- predictmeans(fsp, "A", covariate = c(t = 5), adj = "none")
+summary(pm)
+#> Predicted means for 'A' (semireg model; df: Satterthwaite (fixed + smooth coefficients))
+#> Confidence limits: 95%
+#> 
+#>   A estimate std.error    df conf.low conf.high group
+#>  a1    2.354    0.2423 8.659    1.802     2.905     a
+#>  a2    2.416    0.2432 8.781    1.863     2.968     a
+#>  a3    2.695    0.2426 8.704    2.144     3.247     a
+#> 
+#> 3 pairwise comparisons; 0 with p < 0.05.
+#>  contrast estimate std.error    df conf.low conf.high statistic p.value
+#>   a1 - a2 -0.06181    0.1992 17.62  -0.4809   0.35729   -0.3103  0.7599
+#>   a1 - a3 -0.34150    0.1985 17.39  -0.7596   0.07661   -1.7203  0.1031
+#>   a2 - a3 -0.27969    0.1996 17.75  -0.6994   0.13999   -1.4016  0.1783
+#> 
+#> SED: min 0.1985, mean 0.1991, max 0.1996
+#> LSD (5%): min 0.4181, mean 0.419, max 0.4197 (they differ: use each pair's p-value or LSD)
+#> p-values: t tests, not adjusted.
+#> Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).
+#> Covariates fixed at: t = 5
 pm$means
-#>    A estimate std.error       df conf.low conf.high estimable group
-#> 1 a1 2.353834 0.2423023 8.659083 1.802401  2.905267      TRUE     A
-#> 2 a2 2.415646 0.2431558 8.781221 1.863493  2.967798      TRUE     A
-#> 3 a3 2.695334 0.2426143 8.703587 2.143640  3.247028      TRUE     A
+#>    A estimate std.error       df conf.low conf.high group estimable
+#> 1 a1 2.353834 0.2423023 8.659083 1.802401  2.905267     a      TRUE
+#> 2 a2 2.415646 0.2431558 8.781221 1.863493  2.967798     a      TRUE
+#> 3 a3 2.695334 0.2426143 8.703587 2.143640  3.247028     a      TRUE
 pm$pairs[c("level1", "level2", "estimate", "std.error", "df", "p.value")]
 #>   level1 level2    estimate std.error       df   p.value
 #> 1     a1     a2 -0.06181205 0.1991743 17.61641 0.7599429
@@ -312,10 +325,10 @@ dd$y <- sin(2*pi*dd$x) + (dd$f1 == "q")*1.5*sin(pi*dd$x)^2 +
 fx <- semireg(y ~ s(x, f1*f2, bs = "os", k = 8) + (1 | id), data = dd)
 anova(fx)$smooth[c("term", "variance", "LRT", "p.value")]
 #>        term     variance        LRT      p.value
-#> 1       s_x 0.3163463738  5.7060123 8.453451e-03
-#> 2    s_x_f1 0.0927805115 26.9861474 1.024594e-07
+#> 1       s_x 0.3163341461  5.7060122 8.453452e-03
+#> 2    s_x_f1 0.0927825403 26.9861473 1.024594e-07
 #> 3    s_x_f2 0.0000000000  0.0000000 1.000000e+00
-#> 4 s_x_f1_f2 0.0002386151  0.1328028 3.577718e-01
+#> 4 s_x_f1_f2 0.0002387765  0.1328027 3.577718e-01
 ```
 
 The curves of all six combinations are computed at once; `autoplot()` chooses the layout
@@ -338,8 +351,7 @@ autoplot(c2, group = "f2", panel = "f1", data = FALSE)
 
 The test is conservative: in 200 simulated data sets like these, with no `f2` or `f1:f2`
 differences, it rejected at the 5% level in 1-3% of them, and it found the `f1` difference
-in all (`dev/sim-semireg-lrt.R`). `permlmer()` on `fx$semer` gives a permutation test
-when a level closer to 5% matters.
+in all. `permlmer()` on `fx$semer` gives a permutation test when a level closer to 5% matters.
 
 **Counts: rate ratios between curves.** `semireg_tmb()` fits the same smooths with
 glmmTMB, so a negative binomial with zero inflation is available. `contr` gives the
@@ -452,13 +464,147 @@ autoplot(semipred(fbin, "g", "x"))
 head(as.data.frame(semipred(fbin, "g", "x", contr = c("b", "a")))[
   c("x", "odds.ratio", "odds.ratio.conf.low", "odds.ratio.conf.high")])
 #>            x odds.ratio odds.ratio.conf.low odds.ratio.conf.high
-#> 1 0.00000000  0.6343056           0.1770303             2.272739
-#> 2 0.02040816  0.7153851           0.2423426             2.111786
-#> 3 0.04081633  0.8013877           0.3170115             2.025865
-#> 4 0.04166667  0.8050527           0.3202506             2.023758
-#> 5 0.06122449  0.8904419           0.3950418             2.007096
-#> 6 0.08163265  0.9800026           0.4675638             2.054062
+#> 1 0.00000000  0.6343059           0.1770304             2.272740
+#> 2 0.02040816  0.7153854           0.2423427             2.111787
+#> 3 0.04081633  0.8013880           0.3170116             2.025865
+#> 4 0.04166667  0.8050530           0.3202508             2.023759
+#> 5 0.06122449  0.8904422           0.3950419             2.007097
+#> 6 0.08163265  0.9800029           0.4675640             2.054063
 ```
+
+With a log or logit link, `contr` plots the ratio (or odds ratio) of the two curves on a log
+axis with the line at 1: the exponential of the difference on the model scale, whose values are
+in the columns `diff`, `ses` (also as `SE_contr`), `LL` and `UL`. `contr_scale = "response"`
+plots the difference of the back-transformed curves instead, with a delta-method band; the marks
+under it still show where the curves differ on the model scale, where the test is made, so the
+band can include 0 where the marks are.
+
+**Curves by two factors, and an empty cell.** A curve for each cell of two factors can be
+written three ways; they are different models:
+
+| Written | Curves | Variances |
+|---|---|---|
+| `s(x, by = AB)`, `AB` one factor of the cells | a curve per cell, each on its own | one per cell |
+| `s(x, A:B)` | common curve + a deviation per cell | one for the deviations |
+| `s(x, A*B)` | common curve + deviations for `A`, `B` and `A:B` | one each |
+
+`by` takes one variable: `s(x, by = A:B)` stops with a message. Below, one cell has no data.
+The fit drops its fixed columns; `semipred()` gives that cell's curve as NA, the curves of `A`
+average the cells each level has (with a warning), and `contr` compares the two levels of `A`
+on the cells both have (column `over`), as `predictmeans()` does:
+
+
+``` r
+set.seed(2061)
+d2 <- data.frame(x = runif(480, -2, 2), A = gl(2, 240, labels = c("a", "b")),
+                 B = factor(sample(c("u", "v"), 480, TRUE)), id = gl(24, 20))
+d2$y <- rpois(480, exp(1 + 0.6*sin(1.5*d2$x)*(d2$A == "b") + 0.4*d2$x*(d2$B == "v") +
+                         rnorm(24, 0, 0.2)[d2$id]))
+d2 <- subset(d2, !(A == "a" & B == "v"))          # no data for the cell a:v
+f2 <- semireg(y ~ s(x, A*B, bs = "os", k = 6) + (1 | id), family = poisson, data = d2)
+autoplot(semipred(f2, "A:B", "x"))
+```
+
+![plot of chunk unnamed-chunk-19](smooth-unnamed-chunk-19-1.png)
+
+``` r
+dA <- semipred(f2, "A", "x", contr = c("a", "b"))
+dA$significant
+#>       from        to direction
+#> 1 -1.74837 -0.440324         >
+head(as.data.frame(dA)[c("x", "ratio", "ratio.conf.low", "ratio.conf.high", "over")], 3)
+#>           x    ratio ratio.conf.low ratio.conf.high over
+#> 1 -1.992076 1.679218      0.8942971        3.153061  B u
+#> 2 -1.982049 1.677295      0.8996663        3.127069  B u
+#> 3 -1.980352 1.676969      0.9005682        3.122724  B u
+```
+
+`over` says the levels of `A` are compared at `B = u`: `B` has effects of its own in
+`s(x, A*B)`, so comparing on the cell both levels have removes them. With `s(x, A:B)` the cells
+have no shared effect of `B` to remove, and each level's curve averages its own observed cells.
+`semireg_tmb()` fits these models too.
+
+**Comparing two cells: `contr` on `"A:B"`, or a factor of the cells?** `contr` takes two cells
+of a term of several factors, by position in the table of curves or by label
+(`contr = c("b:u", "b:v")`). A factor of the cells, `C <- interaction(A, B, sep = ":")`, gives
+the same cells, but `s(x, C)` is a different model from `s(x, A*B)`, and its comparisons differ:
+
+- `s(x, A*B)` has a common curve and deviation curves for `A`, `B` and `A:B`, each with its own
+  variance. When the shape changes with `A` only, the `B` and `A:B` variances are estimated near
+  zero: the two `B` levels within a level of `A` share the shape, which the data of both levels
+  estimate together.
+- `s(x, C)` has one deviation curve per cell with one variance for all of them: each cell's shape
+  is estimated from its own data, shrunk alike towards the common curve.
+
+So the estimated curves differ a little, and the SEs of differences within a level of `A` can
+differ a lot. Here the shape changes with `A` only:
+
+
+``` r
+set.seed(4417)
+dd <- data.frame(x = runif(480, 0, 3), A = gl(2, 240, labels = c("a", "b")),
+                 B = factor(sample(c("u", "v"), 480, TRUE)), id = gl(24, 20))
+dd$y <- 2 + sin(2*dd$x)*(dd$A == "b") + 0.5*(dd$B == "v") + rnorm(24, 0, 0.3)[dd$id] +
+  rnorm(480, 0, 0.5)
+dd$C <- interaction(dd$A, dd$B, sep = ":", lex.order = TRUE)
+g1 <- semireg(y ~ s(x, A*B, bs = "os", k = 8) + (1 | id), data = dd)
+g2 <- semireg(y ~ s(x, C, bs = "os", k = 8) + (1 | id), data = dd)
+c(AIC(g1$semer), AIC(g2$semer))
+#> [1] 778.7239 789.6951
+at <- c(0.5, 1.5, 2.5)
+q1 <- semipred(g1, "A:B", "x", contr = c("b:u", "b:v"), at = at)$pairs
+q2 <- semipred(g2, "C", "x", contr = c("b:u", "b:v"), at = at)$pairs
+data.frame(x = at, AxB = q1$estimate, C = q2$estimate, se.AxB = q1$std.error, se.C = q2$std.error)
+#>     x        AxB          C     se.AxB      se.C
+#> 1 0.5 -0.5604447 -0.5383332 0.09963183 0.1422201
+#> 2 1.5 -0.6284862 -0.6829029 0.07561529 0.1341998
+#> 3 2.5 -0.7161324 -0.7073659 0.10268978 0.1356761
+```
+
+The difference b:u - b:v is about -0.5 in both (the `B` shift); its SEs are 25% to 45% smaller
+under `s(x, A*B)`, which uses that the two curves have the same shape. Which is right depends on
+the question and the data, not on the function: choose the model (`anova()` of the smooths,
+`varcomp()`, AIC; here 779 against 790 favours `A*B`), then compare cells of it with `contr`. Do
+not fit `s(x, C)` only to make a contrast; it changes the model.
+
+**A factor and a covariate that carry the same information.** When the levels of a factor
+cover different ranges of the covariate (animals of a resistant line have low breeding
+values, those of a susceptible line high ones), the factor's curves are estimated only
+where the ranges overlap; elsewhere each curve is the model's extrapolation. `semipred()`
+and `covariatemeans()` then say so (advice `covariate_confounded`, `extrapolation_cell`,
+`contr_overlap`). Which model to fit depends on how the two are related:
+
+- the factor is defined from the covariate (a cut of it): use one of them, the covariate
+  with a smooth for the shape, or the factor for the groups;
+- the covariate is an outcome of the factor (measured after the factor was set, as a
+  breeding value of a selection line): compare the factor's levels without the covariate,
+  and study the covariate's effect within each level;
+- otherwise compare levels only where their ranges overlap, with `at`, and compare other
+  factors within each level of this one (each with its own range).
+
+
+``` r
+set.seed(3391)
+dc <- data.frame(G = factor(rep(c("R", "S"), each = 200)), A = factor(sample(c("L", "E"), 400, TRUE)))
+dc$x <- ifelse(dc$G == "R", runif(400, -70, -25), runif(400, -30, 55))
+dc$col <- factor(paste(dc$A, sample(1:3, 400, TRUE)))
+dc$y <- rpois(400, exp(2 + 0.01*dc$x + 0.8*(dc$A == "L") + rnorm(6, 0, 0.2)[as.integer(dc$col)]))
+fc2 <- semireg(y ~ s(x, A*G, bs = "os", k = 6) + (1 | col), family = poisson, data = dc)
+advice(semipred(fc2, "A:G", "x"))$id
+#> [1] "extrapolation_cell"   "covariate_confounded"
+# A within the group S, over the range both levels of A have there: contr takes two cells of "A:G"
+# (positions in the table of curves, or labels)
+rS <- with(subset(dc, G == "S"), c(max(tapply(x, A, min)), min(tapply(x, A, max))))
+dcS <- semipred(fc2, "A:G", "x", contr = c("L:S", "E:S"), at = seq(rS[1], rS[2], length.out = 40))
+dcS$settings$test
+#>   statistic              method points p.value
+#> 1  12.14755 max-|t| (simulated)     40   8e-04
+```
+
+Within one group the comparison is free of the confounding: its points lie where both
+curves have data. In data where a factor's levels sit in different groups of a random
+effect (each group one level), its comparison has few df; the advice `low_df_contrast`
+says why when they fall below 5.
 
 **Repeated measures with serial correlation.** Curves over time for three treatments,
 twelve subjects, AR(1) correlation of the residuals within a subject (`semireg_tmb()`,
@@ -475,12 +621,12 @@ dr$y <- sin(dr$t/3) + rnorm(12, 0, 0.4)[dr$id] +
 dr$tf <- factor(dr$t)
 far <- semireg_tmb(y ~ s(t, by = A, bs = "os", k = 4) + (1 | id) + ar1(tf + 0 | id),
                    dispformula = ~0, data = dr)
-predictmeans(far, "A", covariate = c(t = 4), pairwise = TRUE)$pairs[
+predictmeans(far, "A", covariate = c(t = 4), adj = "none")$pairs[
   c("level1", "level2", "estimate", "std.error", "df", "p.value")]
 #>   level1 level2    estimate std.error       df   p.value
-#> 1     a1     a2 -0.21464990 0.3486300 20.50562 0.5448696
-#> 2     a1     a3 -0.30286254 0.3191333 17.43516 0.3555827
-#> 3     a2     a3 -0.08821265 0.3358205 19.20085 0.7955966
+#> 1     a1     a2 -0.21464779 0.3486296 20.31444 0.5449362
+#> 2     a1     a3 -0.30286816 0.3191345 17.27065 0.3556974
+#> 3     a2     a3 -0.08822037 0.3358212 19.11296 0.7955923
 ```
 
 **A tensor-product surface.** Two covariates on different scales (`data(ozoneCalif)`:
@@ -502,14 +648,14 @@ anova(fo)$smooth[c("term", "variance", "LRT", "p.value")]
 #> 5 t2(inversion.base.height,inversion.base.temp) (3 blocks jointly)        NA
 #>            LRT      p.value
 #> 1 3.631529e+01 8.392096e-10
-#> 2 2.160050e-10 4.999941e-01
+#> 2 2.162324e-10 4.999941e-01
 #> 3 7.662851e-01 1.906844e-01
 #> 4 8.407200e+00 1.868689e-03
 #> 5 2.656744e+01 1.640430e-06
 autoplot(semipred(fo, covariate = c("inversion.base.height", "inversion.base.temp")))
 ```
 
-![plot of chunk unnamed-chunk-20](smooth-unnamed-chunk-20-1.png)
+![plot of chunk unnamed-chunk-23](smooth-unnamed-chunk-23-1.png)
 
 **A basis of your own.** A seasonal cycle on a straight trend: two years of daily values and
 a Fourier basis (`bs = "user"`, with no fixed part of its own, `null = "none"`). The basis
@@ -527,7 +673,7 @@ fs <- semireg(y ~ day + s(day, bs = "user", xt = list(basis = season, null = "no
 autoplot(semipred(fs, covariate = "day"))
 ```
 
-![plot of chunk unnamed-chunk-21](smooth-unnamed-chunk-21-1.png)
+![plot of chunk unnamed-chunk-24](smooth-unnamed-chunk-24-1.png)
 
 **A basis and a penalty of your own.** Without a penalty the basis's coefficients are
 independent (a ridge penalty). `xt = list(basis = , penalty = )` gives them a penalty of
@@ -603,8 +749,8 @@ predictmeans(fl, "g", covariate = c(x = 1.5), mean_type = "lp2")$means[c("g", "e
 
 ## Examples from the semiparametric regression literature
 
-The package has the data of M. P. Wand's examples, which `semireg()` reproduces
-(`tests/testthat/test-semireg-golden.R`): `growthIndiana` (above), `SBMDfem`, `ozoneCalif`,
+The package has the data of M. P. Wand's examples, which `semireg()` reproduces (checked
+in the package tests): `growthIndiana` (above), `SBMDfem`, `ozoneCalif`,
 `scallop` (with `scallopKnots` and `scallopBdry`), `wageTUnion` and `copper` (with
 `copperKnots`). Their help pages have the analyses; a few here.
 
@@ -617,13 +763,44 @@ data(SBMDfem)
 SBMDfem$idnum <- factor(SBMDfem$idnum)
 fsb <- semireg(spnbmd ~ s(age, bs = "os", k = 15) + ethnicity + (1 | idnum),
                data = SBMDfem)
-pm_sb <- predictmeans(fsb, "ethnicity", covariate = c(age = 15), pairwise = TRUE, adj = "tukey")
+pm_sb <- predictmeans(fsb, "ethnicity", covariate = c(age = 15), adj = "tukey")
+summary(pm_sb)
+#> Predicted means for 'ethnicity' (semireg model; df: Kenward-Roger (pairs; adjusted SEs); Satterthwaite (fixed + smooth coefficients) (means))
+#> Confidence limits: 95%
+#> 
+#>  ethnicity estimate std.error    df conf.low conf.high group
+#>      Asian   0.9919   0.01647 274.9   0.9595     1.024    a 
+#>      Black   1.0981   0.01441 274.1   1.0697     1.126     b
+#>   Hispanic   1.0050   0.01643 289.7   0.9727     1.037    a 
+#>      White   1.0179   0.01611 264.9   0.9862     1.050    a 
+#> 
+#> 6 pairwise comparisons; 3 with adjusted p < 0.05.
+#>          contrast estimate std.error    df adj.conf.low adj.conf.high statistic
+#>     Asian - Black -0.10618   0.02066 228.8     -0.15965      -0.05271   -5.1394
+#>  Asian - Hispanic -0.01316   0.02165 228.3     -0.06919       0.04286   -0.6081
+#>  Black - Hispanic  0.09302   0.02051 231.6      0.03994       0.14609    4.5349
+#>     Asian - White -0.02606   0.02164 223.6     -0.08207       0.02994   -1.2045
+#>     Black - White  0.08012   0.02041 223.6      0.02728       0.13295    3.9248
+#>  Hispanic - White -0.01290   0.02149 225.9     -0.06853       0.04273   -0.6001
+#>    p.value     p.adj
+#>    < 1e-04   < 1e-04
+#>     0.5438    0.9294
+#>    < 1e-04   < 1e-04
+#>     0.2297    0.6246
+#>  0.0001156 0.0006643
+#>      0.549    0.9319
+#> 
+#> SED: min 0.02041, mean 0.02106, max 0.02165
+#> LSD (5%, tukey): min 0.05284, mean 0.05451, max 0.05603 (they differ: use each pair's p-value or LSD)
+#> p-values: t tests, adjusted by 'tukey'.
+#> Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).
+#> Covariates fixed at: age = 15
 pm_sb$means
-#>   ethnicity  estimate  std.error       df  conf.low conf.high estimable group
-#> 1     Asian 0.9918785 0.01647278 274.8882 0.9594497  1.024307      TRUE    A 
-#> 2     Black 1.0980570 0.01440646 274.1369 1.0696956  1.126418      TRUE     B
-#> 3  Hispanic 1.0050416 0.01642609 289.7213 0.9727120  1.037371      TRUE    A 
-#> 4     White 1.0179401 0.01610810 264.8705 0.9862239  1.049656      TRUE    A
+#>   ethnicity  estimate  std.error       df  conf.low conf.high group estimable
+#> 1     Asian 0.9918785 0.01647278 274.8882 0.9594497  1.024307     a      TRUE
+#> 2     Black 1.0980570 0.01440646 274.1369 1.0696956  1.126418     b      TRUE
+#> 3  Hispanic 1.0050416 0.01642609 289.7213 0.9727120  1.037371     a      TRUE
+#> 4     White 1.0179401 0.01610810 264.8706 0.9862239  1.049656     a      TRUE
 ```
 
 **Scallop catches over the sea floor** (`scallop`): a thin-plate surface with the knots
@@ -640,7 +817,7 @@ autoplot(semipred(fsc, covariate = c("longitude", "latitude"), boundary = scallo
                   trans = sinh))
 ```
 
-![plot of chunk unnamed-chunk-25](smooth-unnamed-chunk-25-1.png)
+![plot of chunk unnamed-chunk-28](smooth-unnamed-chunk-28-1.png)
 
 **Union membership over the wage** (`wageTUnion`): penalised spline logistic regression,
 the probability with its band:
@@ -653,7 +830,7 @@ fw <- semireg(unionMember ~ s(wage, bs = "os", k = 15), family = binomial,
 autoplot(semipred(fw, "wage", "wage"))
 ```
 
-![plot of chunk unnamed-chunk-26](smooth-unnamed-chunk-26-1.png)
+![plot of chunk unnamed-chunk-29](smooth-unnamed-chunk-29-1.png)
 
 ## From 1.x
 
@@ -667,9 +844,11 @@ uncertainty of the smoothing parameters in their bands.
 
 - `?semireg`, `?semipred`; `semireg_tmb()` fits the same models with
   glmmTMB, which also allows negative binomial and other families.
-- The worked examples on the package website use larger data sets (apartment prices,
-  school scores, respiratory infections, pollen counts and a spatial smooth of copper
-  grades).
+- `vignette("missing-cells", package = "predictmeans")`: the rules for empty cells that
+  `semipred()` follows.
+- Article [Semiparametric regression: worked examples](https://dongwenluo.github.io/predictmeans/articles/semireg-examples.html):
+  larger data sets (apartment prices, school scores, respiratory infections, pollen counts
+  and a spatial smooth of copper grades).
 
 ## References
 

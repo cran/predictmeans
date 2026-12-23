@@ -130,6 +130,28 @@ pm_response_info <- function(model, trans = NULL, link_scale = NULL) {
        inverse = inverse)
 }
 
+## The ratio blocks a pairs or contrasts table can have (pm_ratio_cols(), R/tidy.R), in the order they are chosen.
+pm_ratio_prefixes <- c("hazard.ratio", "time.ratio", "odds.ratio", "ratio")
+## The ratio column of a pairs or contrasts table (NA: none), for plots and tables: the first whose block has the
+## table's simultaneous limits (a Bayesian Weibull fit's hazard ratios have pointwise limits only: its time ratios).
+pm_ratio_col <- function(p) {
+  r <- intersect(pm_ratio_prefixes, names(p))
+  if (!is.null(p$adj.conf.low)) {
+    ok <- r[paste0(r, ".adj.conf.low") %in% names(p)]
+    if (length(ok)) return(ok[1])
+  }
+  c(r, NA_character_)[1]
+}
+## With average = "response" the means shown average the back-transformed cells, but a ratio is still exp of the
+## model-scale difference: the ratio of the model-scale means, back-transformed (outside review 2026-12-21, item 5;
+## advice ratio_model_scale says where the two differ).
+pm_ratio_label <- function(rcol, average = NULL) {
+  ms <- identical(average, "response")
+  switch(rcol, hazard.ratio = "hazard ratio", time.ratio = "time ratio",
+         odds.ratio = if (ms) "odds ratio of the model-scale means" else "odds ratio",
+         ratio = if (ms) "ratio of the model-scale means" else "ratio of the means")
+}
+
 ## Axis labels and titles for means of a predictmeans result (its settings):
 ## 'scale' "model" (the scale of estimate) or "response" (back-transformed).
 pm_scale_label <- function(settings, scale = c("model", "response"), what = c("axis", "title")) {

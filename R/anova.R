@@ -627,7 +627,9 @@ pm_type3_map_cells <- function(model, coef_names) {
 #' F tests with denominator degrees of freedom, computed by the package's own code: Type III tests with
 #' Kenward-Roger df by default, as SAS PROC MIXED \code{DDFM=KR}. This replaces the tables of \pkg{lmerTest}, which
 #' predictmeans attached before 2.0. With several models, \code{anova(m1, m2)} is lme4's likelihood ratio comparison,
-#' unchanged.
+#' unchanged. The method is registered when predictmeans is loaded (also by \code{predictmeans::}), so from then on
+#' \code{anova()} of one \code{lmerMod} fit gives this table in place of lme4's (no df, no p-values) for the whole
+#' session; lme4's own table (sequential sums of squares, no df) stays available as \code{lme4:::anova.merMod(fit)}.
 #' @details
 #' Type III hypotheses do not depend on the contrasts the model was fitted with (sum-to-zero coding, as SAS Type 3).
 #' With empty cells (aliased coefficients) each term is tested on the cells with data: an interaction by its
@@ -798,7 +800,7 @@ pm_anova_advice_rows <- function(model, type) {
       rows$empty <- pm_advice("anova_empty_cells", paste(
         "Empty cells: no type of test answers the question of a main effect over all cells.",
         "Type III tests use the cells with data; better, state the comparisons of interest",
-        "on the cell means (pm_joint(), predictmeans(pairwise = TRUE))."), "caution")
+        "on the cell means (pm_joint(), predictmeans(adj = 'none'))."), "caution")
     }
   }
   nd <- attr(bal, "nested_in_data")
@@ -820,16 +822,23 @@ pm_anova_advice <- function(model, type) {
   if (is.null(r)) character(0) else r$text
 }
 
-## Store the advice on an anova table and, unless
-## options(predictmeans.advice = FALSE), append it to the table's heading
-## (print.anova() prints the heading).
-pm_anova_add_advice <- function(tab, model, type) {
+## Store the advice on an anova table (and the fit's health, R/fit-health.R); it is printed below the table by
+## print.pm_anova(), so options(predictmeans.advice = FALSE) is read when the table is printed.
+pm_anova_add_advice <- function(tab, model, type, health_model = model) {
   rows <- tryCatch(pm_anova_advice_rows(model, type), error = function(e) NULL)
-  if (is.null(rows)) return(tab)
-  tab <- pm_add_advice(tab, rows)
-  txt <- pm_format_advice(pm_advice_get(tab))
-  if (nzchar(txt)) attr(tab, "heading") <- c(attr(tab, "heading"), txt)
-  tab
+  # (health_model: the semireg fit for anova.semireg(), so its smooth blocks are not counted as random factors)
+  health <- pm_health_advice(health_model)
+  if (length(health)) rows <- rbind(rows, do.call(rbind, unname(health)))
+  if (!inherits(tab, "pm_anova")) class(tab) <- c("pm_anova", class(tab))    # (tidy.pm_anova(), R/tidy-methods.R)
+  if (is.null(rows) || !nrow(rows)) return(tab)
+  pm_add_advice(tab, rows)
+}
+
+#' @exportS3Method print pm_anova
+print.pm_anova <- function(x, digits = getOption("predictmeans.digits", 4), ...) {
+  NextMethod(digits = digits)
+  pm_print_advice(x)
+  invisible(x)
 }
 
 ## lme4's own table for one model (sequential sums of squares and F values,

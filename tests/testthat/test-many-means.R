@@ -19,8 +19,15 @@ test_that("the SED and LSD summaries without a pair table equal those from the p
     options(op)
     expect_null(short$pairs)
     expect_false(is.null(full$pairs))
-    for (part in c("Predicted Means", "Standard Error of Means", "Standard Error of Differences", "LSD", "mean_table"))
+    for (part in c("Predicted Means", "Standard Error of Means", "Standard Error of Differences", "mean_table"))
       expect_equal(short[[part]], full[[part]], tolerance = 1e-8, info = paste(nm, term, part))
+    # LSDs: from the pairs, each with its own df; without the pairs, t at the mean df of the pairs (within the
+    # range of the pairs' df; equal when the df are)
+    fdf <- attr(full$LSD, "Degree of freedom")
+    sdf <- attr(short$LSD, "Degree of freedom")
+    expect_true(sdf >= min(fdf) - 0.01 && sdf <= max(fdf) + 0.01, info = paste(nm, term))
+    expect_equal(as.vector(short$LSD), as.vector(full$LSD), tolerance = if (length(fdf) > 1) 1e-3 else 1e-8,
+                 info = paste(nm, term))
     # (comparison intervals need the pairs)
     expect_equal(short$means, full$means[setdiff(names(full$means), c("comparison.low", "comparison.high"))],
                  tolerance = 1e-8, info = paste(nm, term))
@@ -55,9 +62,9 @@ test_that("300 lines: summaries in a second; pairs when asked, without letter gr
   expect_true(any(grepl("^SED: min", out)) && any(grepl("^LSD \\(5%, 299 df\\)", out)))
   # the half-LSD bars of the plot use the summary
   expect_s3_class(ggplot2::autoplot(pm, interval = "lsd"), "ggplot")
-  expect_error(ggplot2::autoplot(pm, type = "pvalue"), "pairwise = TRUE")
+  expect_error(ggplot2::autoplot(pm, type = "pvalue"), "without 'adj'")
   d2 <- droplevels(d[d$Line %in% levels(d$Line)[1:120], ])
-  expect_message(pp <- predictmeans(lm(y ~ Line + Rep, d2), "Line", pairwise = TRUE),
+  expect_message(pp <- predictmeans(lm(y ~ Line + Rep, d2), "Line", adj = "none"),
                  "No letter groups for 120 means")
   expect_equal(nrow(pp$pairs), 120*119/2)
   expect_true(all(is.na(pp$mean_table$Table$LetterGrp)))
@@ -71,7 +78,7 @@ test_that("PMplot() and autoplot(type = 'pvalue') draw the same square level plo
   expect_s3_class(g, "ggplot")
   b <- ggplot2::ggplot_build(g)
   expect_equal(nrow(b$data[[1]]), 28)                          # one tile per pair
-  expect_equal(nlevels(b$data[[1]]$x |> factor()), 7)          # the empty last column and first row are left out
+  expect_equal(nlevels(factor(b$data[[1]]$x)), 7)          # the empty last column and first row are left out
   expect_equal(length(unique(b$data[[1]]$y)), 7)
   expect_equal(levels(g$data$y)[7], paste("1", "2", sep = "\r")) # first level at the top
   expect_equal(g$theme$aspect.ratio, 1)                        # square tiles

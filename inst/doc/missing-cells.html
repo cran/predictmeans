@@ -435,25 +435,52 @@ Kenward–Roger df differ from pair to pair:</p>
 <span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt;   0  8  9</span></span>
 <span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt;   1  9  9</span></span>
 <span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a>fy <span class="ot">&lt;-</span> <span class="fu">lmer</span>(y <span class="sc">~</span> n <span class="sc">*</span> p <span class="sc">*</span> k <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> block), <span class="at">data =</span> ym)</span>
-<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a>pm_np <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fy, <span class="st">&quot;n:p&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a>pm_np<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;n&quot;</span>, <span class="st">&quot;p&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;df&quot;</span>, <span class="st">&quot;n&quot;</span>)]</span>
-<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="co">#&gt;    n p estimate std.error       df n.1</span></span>
-<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a><span class="co">#&gt; 1 16 0 3.179596 0.1711402 34.60857  16</span></span>
-<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a><span class="co">#&gt; 2 18 1 2.979014 0.1638002 30.99225  18</span></span>
-<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a><span class="co">#&gt; 3 18 0 3.323840 0.1638246 30.97986  18</span></span>
-<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co">#&gt; 4 19 1 3.183937 0.1607008 29.49587  19</span></span>
-<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a>pm_np<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;df&quot;</span>, <span class="st">&quot;p.value&quot;</span>)]</span>
-<span id="cb3-26"><a href="#cb3-26" tabindex="-1"></a><span class="co">#&gt;   level1 level2     estimate std.error       df    p.value</span></span>
-<span id="cb3-27"><a href="#cb3-27" tabindex="-1"></a><span class="co">#&gt; 1    0:0    0:1  0.200582471 0.1982042 54.45540 0.31601404</span></span>
-<span id="cb3-28"><a href="#cb3-28" tabindex="-1"></a><span class="co">#&gt; 2    0:0    1:0 -0.144243179 0.1974750 54.09403 0.46827452</span></span>
-<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a><span class="co">#&gt; 3    0:1    1:0 -0.344825650 0.1923619 54.51820 0.07858773</span></span>
-<span id="cb3-30"><a href="#cb3-30" tabindex="-1"></a><span class="co">#&gt; 4    0:0    1:1 -0.004340693 0.1960976 54.57129 0.98242071</span></span>
-<span id="cb3-31"><a href="#cb3-31" tabindex="-1"></a><span class="co">#&gt; 5    0:1    1:1 -0.204923164 0.1895423 54.28522 0.28441126</span></span>
-<span id="cb3-32"><a href="#cb3-32" tabindex="-1"></a><span class="co">#&gt; 6    1:0    1:1  0.139902486 0.1895726 54.31343 0.46369790</span></span></code></pre></div>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a>pm_np <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fy, <span class="st">&quot;n:p&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="fu">summary</span>(pm_np)</span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;n:p&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a><span class="co">#&gt;  p estimate std.error    df conf.low conf.high group</span></span>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co">#&gt;  0    3.180    0.1711 34.61    2.832     3.527     a</span></span>
+<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a><span class="co">#&gt;  1    2.979    0.1638 30.99    2.645     3.313     a</span></span>
+<span id="cb3-26"><a href="#cb3-26" tabindex="-1"></a><span class="co">#&gt;  0    3.324    0.1638 30.98    2.990     3.658     a</span></span>
+<span id="cb3-27"><a href="#cb3-27" tabindex="-1"></a><span class="co">#&gt;  1    3.184    0.1607 29.50    2.856     3.512     a</span></span>
+<span id="cb3-28"><a href="#cb3-28" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a><span class="co">#&gt; 6 pairwise comparisons; 0 with p &lt; 0.05.</span></span>
+<span id="cb3-30"><a href="#cb3-30" tabindex="-1"></a><span class="co">#&gt;   contrast  estimate std.error    df conf.low conf.high statistic p.value</span></span>
+<span id="cb3-31"><a href="#cb3-31" tabindex="-1"></a><span class="co">#&gt;  0:0 - 0:1  0.200582    0.1982 54.46  -0.1967   0.59788   1.01200   0.316</span></span>
+<span id="cb3-32"><a href="#cb3-32" tabindex="-1"></a><span class="co">#&gt;  0:0 - 1:0 -0.144243    0.1975 54.09  -0.5401   0.25165  -0.73044  0.4683</span></span>
+<span id="cb3-33"><a href="#cb3-33" tabindex="-1"></a><span class="co">#&gt;  0:1 - 1:0 -0.344826    0.1924 54.52  -0.7304   0.04075  -1.79259 0.07859</span></span>
+<span id="cb3-34"><a href="#cb3-34" tabindex="-1"></a><span class="co">#&gt;  0:0 - 1:1 -0.004341    0.1961 54.57  -0.3974   0.38872  -0.02214  0.9824</span></span>
+<span id="cb3-35"><a href="#cb3-35" tabindex="-1"></a><span class="co">#&gt;  0:1 - 1:1 -0.204923    0.1895 54.29  -0.5849   0.17504  -1.08115  0.2844</span></span>
+<span id="cb3-36"><a href="#cb3-36" tabindex="-1"></a><span class="co">#&gt;  1:0 - 1:1  0.139902    0.1896 54.31  -0.2401   0.51992   0.73799  0.4637</span></span>
+<span id="cb3-37"><a href="#cb3-37" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-38"><a href="#cb3-38" tabindex="-1"></a><span class="co">#&gt; SED: min 0.1895, mean 0.1939, max 0.1982</span></span>
+<span id="cb3-39"><a href="#cb3-39" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 0.38, mean 0.3886, max 0.3973 (they differ: use each pair&#39;s p-value or LSD)</span></span>
+<span id="cb3-40"><a href="#cb3-40" tabindex="-1"></a><span class="co">#&gt; p-values: t tests, not adjusted.</span></span>
+<span id="cb3-41"><a href="#cb3-41" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).</span></span>
+<span id="cb3-42"><a href="#cb3-42" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-43"><a href="#cb3-43" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb3-44"><a href="#cb3-44" tabindex="-1"></a><span class="co">#&gt; i 6 pairs tested without adjustment: some will be significant by chance. If</span></span>
+<span id="cb3-45"><a href="#cb3-45" tabindex="-1"></a><span class="co">#&gt;   they are a family, use adj = &quot;holm&quot; (any design) or &quot;tukey&quot;/&quot;mvt&quot; (all</span></span>
+<span id="cb3-46"><a href="#cb3-46" tabindex="-1"></a><span class="co">#&gt;   pairs).</span></span>
+<span id="cb3-47"><a href="#cb3-47" tabindex="-1"></a>pm_np<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;n&quot;</span>, <span class="st">&quot;p&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;df&quot;</span>, <span class="st">&quot;n&quot;</span>)]</span>
+<span id="cb3-48"><a href="#cb3-48" tabindex="-1"></a><span class="co">#&gt;    n p estimate std.error       df n.1</span></span>
+<span id="cb3-49"><a href="#cb3-49" tabindex="-1"></a><span class="co">#&gt; 1 16 0 3.179596 0.1711402 34.60857  16</span></span>
+<span id="cb3-50"><a href="#cb3-50" tabindex="-1"></a><span class="co">#&gt; 2 18 1 2.979014 0.1638002 30.99225  18</span></span>
+<span id="cb3-51"><a href="#cb3-51" tabindex="-1"></a><span class="co">#&gt; 3 18 0 3.323840 0.1638246 30.97986  18</span></span>
+<span id="cb3-52"><a href="#cb3-52" tabindex="-1"></a><span class="co">#&gt; 4 19 1 3.183937 0.1607008 29.49587  19</span></span>
+<span id="cb3-53"><a href="#cb3-53" tabindex="-1"></a>pm_np<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;df&quot;</span>, <span class="st">&quot;p.value&quot;</span>)]</span>
+<span id="cb3-54"><a href="#cb3-54" tabindex="-1"></a><span class="co">#&gt;   level1 level2     estimate std.error       df    p.value</span></span>
+<span id="cb3-55"><a href="#cb3-55" tabindex="-1"></a><span class="co">#&gt; 1    0:0    0:1  0.200582471 0.1982042 54.45540 0.31601404</span></span>
+<span id="cb3-56"><a href="#cb3-56" tabindex="-1"></a><span class="co">#&gt; 2    0:0    1:0 -0.144243179 0.1974750 54.09403 0.46827452</span></span>
+<span id="cb3-57"><a href="#cb3-57" tabindex="-1"></a><span class="co">#&gt; 3    0:1    1:0 -0.344825650 0.1923619 54.51820 0.07858773</span></span>
+<span id="cb3-58"><a href="#cb3-58" tabindex="-1"></a><span class="co">#&gt; 4    0:0    1:1 -0.004340693 0.1960976 54.57129 0.98242071</span></span>
+<span id="cb3-59"><a href="#cb3-59" tabindex="-1"></a><span class="co">#&gt; 5    0:1    1:1 -0.204923164 0.1895423 54.28522 0.28441126</span></span>
+<span id="cb3-60"><a href="#cb3-60" tabindex="-1"></a><span class="co">#&gt; 6    1:0    1:1  0.139902486 0.1895726 54.31343 0.46369790</span></span></code></pre></div>
 <p>These are the values of SAS PROC MIXED with <code>DDFM=KR</code>
-(<code>dev/sas/pm-reference-agridat.sas</code>, checked in
-<code>tests/testthat/test-sas-agridat.R</code>). Losing plots is a cause
-for care only when a whole cell goes, as below.</p>
+(checked in the package tests). Losing plots is a cause for care only
+when a whole cell goes, as below.</p>
 </div>
 <div id="an-empty-cell" class="section level2">
 <h2>An empty cell</h2>
@@ -473,8 +500,28 @@ in the oats split plot:</p>
 <p>The model with the interaction has one coefficient fewer (lme4 drops
 it). The cell means are those of the 11 combinations with data:</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>pm_cells <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N:Variety&quot;</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">nrow</span>(pm_cells<span class="sc">$</span>means)</span>
-<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt; [1] 11</span></span></code></pre></div>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">summary</span>(pm_cells)</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;N:Variety&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt;    N     Variety estimate std.error    df conf.low conf.high</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt;    0 Golden Rain    80.00     8.801 15.97    61.34     98.66</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt;    0  Marvellous    86.67     8.801 15.97    68.01    105.33</span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt;    0     Victory    71.50     8.801 15.97    52.84     90.16</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt;  0.2 Golden Rain    98.50     8.801 15.97    79.84    117.16</span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co">#&gt;  0.2  Marvellous   108.50     8.801 15.97    89.84    127.16</span></span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a><span class="co">#&gt;  0.2     Victory    89.67     8.801 15.97    71.01    108.33</span></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a><span class="co">#&gt;  0.4 Golden Rain   114.67     8.801 15.97    96.01    133.33</span></span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="co">#&gt;  0.4  Marvellous   117.17     8.801 15.97    98.51    135.83</span></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co">#&gt;  0.4     Victory   110.83     8.801 15.97    92.17    129.49</span></span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a><span class="co">#&gt;  0.6 Golden Rain   124.83     8.801 15.97   106.17    143.49</span></span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a><span class="co">#&gt;  0.6  Marvellous   126.83     8.801 15.97   108.17    145.49</span></span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a><span class="co">#&gt; SED: min 7.742, mean 8.877, max 9.303</span></span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 15.65, mean 18.04, max 18.94</span></span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 55 pairs.</span></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a><span class="fu">nrow</span>(pm_cells<span class="sc">$</span>means)</span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a><span class="co">#&gt; [1] 11</span></span></code></pre></div>
 <p>The nitrogen means average over the varieties. For N = 0.6 only two
 varieties have data, so its mean is their average, and predictmeans
 warns:</p>
@@ -482,12 +529,35 @@ warns:</p>
 <span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="co">#&gt; Warning: No data for N:Variety 0.6:Victory. The mean of N = 0.6 averages only</span></span>
 <span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="co">#&gt; its observed cells; its pairs use the cells both means have (column &#39;over&#39;).</span></span>
 <span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="co">#&gt; See vignette(&quot;missing-cells&quot;).</span></span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>pm_n<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;N&quot;</span>, <span class="st">&quot;over&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;n&quot;</span>)]</span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="co">#&gt;     N                            over  estimate std.error  n</span></span>
-<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt; 1   0                            &lt;NA&gt;  79.38889  6.972348 18</span></span>
-<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt; 2 0.2                            &lt;NA&gt;  98.88889  6.972348 18</span></span>
-<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt; 3 0.4                            &lt;NA&gt; 114.22222  6.972348 18</span></span>
-<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt; 4 0.6 Variety Golden Rain, Marvellous 125.83333  7.471667 12</span></span></code></pre></div>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="fu">summary</span>(pm_n)</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;N&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt;    N                            over estimate std.error    df conf.low</span></span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt;    0                            &lt;NA&gt;    79.39     6.972 6.880    62.84</span></span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="co">#&gt;  0.2                            &lt;NA&gt;    98.89     6.972 6.880    82.34</span></span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="co">#&gt;  0.4                            &lt;NA&gt;   114.22     6.972 6.880    97.68</span></span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a><span class="co">#&gt;  0.6 Variety Golden Rain, Marvellous   125.83     7.472 8.988   108.93</span></span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a><span class="co">#&gt;  conf.high</span></span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="co">#&gt;      95.93</span></span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a><span class="co">#&gt;     115.43</span></span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a><span class="co">#&gt;     130.77</span></span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a><span class="co">#&gt;     142.74</span></span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a><span class="co">#&gt; SED: min 4.47, mean 4.972, max 5.474</span></span>
+<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 9.033, mean 10.05, max 11.06</span></span>
+<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 6 pairs.</span></span>
+<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb6-25"><a href="#cb6-25" tabindex="-1"></a><span class="co">#&gt; ! Some means average over the observed cells only (empty cells): 0.6. They</span></span>
+<span id="cb6-26"><a href="#cb6-26" tabindex="-1"></a><span class="co">#&gt;   are not comparable with the others as averages; their pairs are compared</span></span>
+<span id="cb6-27"><a href="#cb6-27" tabindex="-1"></a><span class="co">#&gt;   on common cells (column &#39;over&#39;).</span></span>
+<span id="cb6-28"><a href="#cb6-28" tabindex="-1"></a>pm_n<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;N&quot;</span>, <span class="st">&quot;over&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;n&quot;</span>)]</span>
+<span id="cb6-29"><a href="#cb6-29" tabindex="-1"></a><span class="co">#&gt;     N                            over  estimate std.error  n</span></span>
+<span id="cb6-30"><a href="#cb6-30" tabindex="-1"></a><span class="co">#&gt; 1   0                            &lt;NA&gt;  79.38889  6.972348 18</span></span>
+<span id="cb6-31"><a href="#cb6-31" tabindex="-1"></a><span class="co">#&gt; 2 0.2                            &lt;NA&gt;  98.88889  6.972348 18</span></span>
+<span id="cb6-32"><a href="#cb6-32" tabindex="-1"></a><span class="co">#&gt; 3 0.4                            &lt;NA&gt; 114.22222  6.972348 18</span></span>
+<span id="cb6-33"><a href="#cb6-33" tabindex="-1"></a><span class="co">#&gt; 4 0.6 Variety Golden Rain, Marvellous 125.83333  7.471667 12</span></span></code></pre></div>
 <p>That mean leaves out Victory, the lowest-yielding variety at the
 other nitrogen levels, so it is too high compared with the others;
 emmeans calls it non-estimable. The difference 125.8 − 79.4 = 46.4 would
@@ -497,7 +567,7 @@ each other level on the varieties both have, Golden Rain and Marvellous
 (column <code>over</code>): 0.6 − 0 is the average of their two
 differences, 42.5. Pairs among the complete levels are the differences
 of the means as usual:</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>pm_n2 <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">predictmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>))</span>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>pm_n2 <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">predictmeans</span>(fm, <span class="st">&quot;N&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>))</span>
 <span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>pm_n2<span class="sc">$</span>pairs[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;over&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;p.value&quot;</span>)]</span>
 <span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="co">#&gt;   level1 level2                            over   estimate std.error</span></span>
 <span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="co">#&gt; 1      0    0.2                            &lt;NA&gt; -19.500000  4.469636</span></span>
@@ -515,38 +585,37 @@ of the means as usual:</p>
 <span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a><span class="co">#&gt; 6 7.755869e-02</span></span></code></pre></div>
 <p>Comparing the two averages instead would wrongly call 0.6 and 0.4
 different here (p = 0.03 against 0.08 on the common varieties). In
-simulations (<code>dev/review-defaults.md</code> in the package sources)
-comparing averages over different cells rejected 8–78% of true null
-hypotheses when the other factor had an effect; comparing on the common
-cells 4–6%. When two means have no cell in common their difference is NA
-(<code>over = &quot;none&quot;</code>). <code>pm_joint()</code> tests a term on
-the cells common to all its means, and <code>contrastmeans()</code>
-compares on the cells the means of each contrast have in common.
-<code>anova()</code> does the same for its Type III tests: the
-interaction keeps the contrasts that use no empty cell (5 df here, not
-6), and the main effects are the <code>pm_joint()</code> tests:</p>
+simulations, comparing averages over different cells rejected 8–78% of
+true null hypotheses when the other factor had an effect; comparing on
+the common cells 4–6%. When two means have no cell in common their
+difference is NA (<code>over = &quot;none&quot;</code>). <code>pm_joint()</code>
+tests a term on the cells common to all its means, and
+<code>contrastmeans()</code> compares on the cells the means of each
+contrast have in common. <code>anova()</code> does the same for its Type
+III tests: the interaction keeps the contrasts that use no empty cell (5
+df here, not 6), and the main effects are the <code>pm_joint()</code>
+tests:</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">anova</span>(fm)</span>
 <span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="co">#&gt; Analysis of Deviance Table (Type III Wald F tests with Kenward-Roger df)</span></span>
 <span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="co">#&gt; Response: yield</span></span>
 <span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="co">#&gt; Empty cells: each term is tested on the cells with data (see ?anova.lmerMod)</span></span>
-<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
-<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a><span class="co">#&gt; ! Empty cells: no type of test answers the question of a main effect over</span></span>
-<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a><span class="co">#&gt;   all cells. Type III tests use the cells with data; better, state the</span></span>
-<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="co">#&gt;   comparisons of interest on the cell means (pm_joint(),</span></span>
-<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a><span class="co">#&gt;   predictmeans(pairwise = TRUE)).</span></span>
-<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a><span class="co">#&gt; i Unbalanced data: Type III tests compare equally weighted cell means</span></span>
-<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a><span class="co">#&gt;   (contrasts as sum-to-zero), meaningful with an interaction present. With</span></span>
-<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a><span class="co">#&gt;   no interaction, Type II tests of main effects are more powerful.</span></span>
-<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a><span class="co">#&gt;                 F Df Df.res    Pr(&gt;F)    </span></span>
-<span id="cb8-18"><a href="#cb8-18" tabindex="-1"></a><span class="co">#&gt; N         22.3912  3 40.064 1.123e-08 ***</span></span>
-<span id="cb8-19"><a href="#cb8-19" tabindex="-1"></a><span class="co">#&gt; Variety    1.9414  2 11.843    0.1865    </span></span>
-<span id="cb8-20"><a href="#cb8-20" tabindex="-1"></a><span class="co">#&gt; N:Variety  0.3295  5 40.064    0.8922    </span></span>
-<span id="cb8-21"><a href="#cb8-21" tabindex="-1"></a><span class="co">#&gt; ---</span></span>
-<span id="cb8-22"><a href="#cb8-22" tabindex="-1"></a><span class="co">#&gt; Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</span></span></code></pre></div>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a><span class="co">#&gt;                F Df Df.res   Pr(&gt;F)    </span></span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="co">#&gt; N         22.391  3  40.06 1.12e-08 ***</span></span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a><span class="co">#&gt; Variety    1.941  2  11.84    0.187    </span></span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a><span class="co">#&gt; N:Variety  0.330  5  40.06    0.892    </span></span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="co">#&gt; ---</span></span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a><span class="co">#&gt; Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</span></span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a><span class="co">#&gt; ! Empty cells: no type of test answers the question of a main effect over</span></span>
+<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a><span class="co">#&gt;   all cells. Type III tests use the cells with data; better, state the</span></span>
+<span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a><span class="co">#&gt;   comparisons of interest on the cell means (pm_joint(), predictmeans(adj =</span></span>
+<span id="cb8-18"><a href="#cb8-18" tabindex="-1"></a><span class="co">#&gt;   &#39;none&#39;)).</span></span>
+<span id="cb8-19"><a href="#cb8-19" tabindex="-1"></a><span class="co">#&gt; i Unbalanced data: Type III tests compare equally weighted cell means</span></span>
+<span id="cb8-20"><a href="#cb8-20" tabindex="-1"></a><span class="co">#&gt;   (contrasts as sum-to-zero), meaningful with an interaction present. With</span></span>
+<span id="cb8-21"><a href="#cb8-21" tabindex="-1"></a><span class="co">#&gt;   no interaction, Type II tests of main effects are more powerful.</span></span></code></pre></div>
 <p>The mean of N = 0.6 stays in the table, labelled by
 <code>over</code>, because it is the honest estimate of its own quantity
 (the average over the varieties that have it). A table of means over the
@@ -562,15 +631,70 @@ from the p-values with <code>letter_ci = TRUE</code>, an open point in
 <p>Other comparisons that stay within the observed cells are sound too,
 e.g. nitrogen levels within each variety:</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>pm_v <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fm, <span class="st">&quot;N:Variety&quot;</span>, <span class="at">atvar =</span> <span class="st">&quot;Variety&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;tukey&quot;</span>)</span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>within <span class="ot">&lt;-</span> <span class="fu">subset</span>(pm_v<span class="sc">$</span>pairs, <span class="sc">!</span><span class="fu">is.na</span>(by))</span>
-<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="fu">head</span>(within[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;by&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;p.adj&quot;</span>)])</span>
-<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="co">#&gt;            level1          level2          by  estimate        p.adj</span></span>
-<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="co">#&gt; 1   0:Golden Rain 0.2:Golden Rain Golden Rain -18.50000 9.544574e-02</span></span>
-<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt; 2   0:Golden Rain 0.4:Golden Rain Golden Rain -34.66667 3.454196e-04</span></span>
-<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">#&gt; 3   0:Golden Rain 0.6:Golden Rain Golden Rain -44.83333 5.393277e-06</span></span>
-<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="co">#&gt; 4 0.2:Golden Rain 0.4:Golden Rain Golden Rain -16.16667 1.743691e-01</span></span>
-<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="co">#&gt; 5 0.2:Golden Rain 0.6:Golden Rain Golden Rain -26.33333 8.011642e-03</span></span>
-<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a><span class="co">#&gt; 6 0.4:Golden Rain 0.6:Golden Rain Golden Rain -10.16667 5.601008e-01</span></span></code></pre></div>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="fu">summary</span>(pm_v)</span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;N:Variety&#39; (lmerMod model; df: Kenward-Roger, Kenward-Roger adjusted SEs)</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt;      Variety   N estimate std.error    df conf.low conf.high group</span></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">#&gt;  Golden Rain   0    80.00     8.801 15.97    61.34     98.66   a  </span></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="co">#&gt;  Golden Rain 0.2    98.50     8.801 15.97    79.84    117.16   ab </span></span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="co">#&gt;  Golden Rain 0.4   114.67     8.801 15.97    96.01    133.33    bc</span></span>
+<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a><span class="co">#&gt;  Golden Rain 0.6   124.83     8.801 15.97   106.17    143.49     c</span></span>
+<span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a><span class="co">#&gt;   Marvellous   0    86.67     8.801 15.97    68.01    105.33   a  </span></span>
+<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a><span class="co">#&gt;   Marvellous 0.2   108.50     8.801 15.97    89.84    127.16    b </span></span>
+<span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a><span class="co">#&gt;   Marvellous 0.4   117.17     8.801 15.97    98.51    135.83    b </span></span>
+<span id="cb10-14"><a href="#cb10-14" tabindex="-1"></a><span class="co">#&gt;   Marvellous 0.6   126.83     8.801 15.97   108.17    145.49    b </span></span>
+<span id="cb10-15"><a href="#cb10-15" tabindex="-1"></a><span class="co">#&gt;      Victory   0    71.50     8.801 15.97    52.84     90.16   a  </span></span>
+<span id="cb10-16"><a href="#cb10-16" tabindex="-1"></a><span class="co">#&gt;      Victory 0.2    89.67     8.801 15.97    71.01    108.33   a  </span></span>
+<span id="cb10-17"><a href="#cb10-17" tabindex="-1"></a><span class="co">#&gt;      Victory 0.4   110.83     8.801 15.97    92.17    129.49    b </span></span>
+<span id="cb10-18"><a href="#cb10-18" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb10-19"><a href="#cb10-19" tabindex="-1"></a><span class="co">#&gt; 15 pairwise comparisons within each level of Variety; 8 with adjusted p &lt; 0.05.</span></span>
+<span id="cb10-20"><a href="#cb10-20" tabindex="-1"></a><span class="co">#&gt;           by  contrast estimate std.error    df adj.conf.low adj.conf.high</span></span>
+<span id="cb10-21"><a href="#cb10-21" tabindex="-1"></a><span class="co">#&gt;  Golden Rain   0 - 0.2  -18.500     7.742 40.06       -39.25        2.2494</span></span>
+<span id="cb10-22"><a href="#cb10-22" tabindex="-1"></a><span class="co">#&gt;  Golden Rain   0 - 0.4  -34.667     7.742 40.06       -55.42      -13.9172</span></span>
+<span id="cb10-23"><a href="#cb10-23" tabindex="-1"></a><span class="co">#&gt;  Golden Rain   0 - 0.6  -44.833     7.742 40.06       -65.58      -24.0839</span></span>
+<span id="cb10-24"><a href="#cb10-24" tabindex="-1"></a><span class="co">#&gt;  Golden Rain 0.2 - 0.4  -16.167     7.742 40.06       -36.92        4.5828</span></span>
+<span id="cb10-25"><a href="#cb10-25" tabindex="-1"></a><span class="co">#&gt;  Golden Rain 0.2 - 0.6  -26.333     7.742 40.06       -47.08       -5.5839</span></span>
+<span id="cb10-26"><a href="#cb10-26" tabindex="-1"></a><span class="co">#&gt;  Golden Rain 0.4 - 0.6  -10.167     7.742 40.06       -30.92       10.5828</span></span>
+<span id="cb10-27"><a href="#cb10-27" tabindex="-1"></a><span class="co">#&gt;   Marvellous   0 - 0.2  -21.833     7.742 40.06       -42.58       -1.0839</span></span>
+<span id="cb10-28"><a href="#cb10-28" tabindex="-1"></a><span class="co">#&gt;   Marvellous   0 - 0.4  -30.500     7.742 40.06       -51.25       -9.7506</span></span>
+<span id="cb10-29"><a href="#cb10-29" tabindex="-1"></a><span class="co">#&gt;   Marvellous   0 - 0.6  -40.167     7.742 40.06       -60.92      -19.4172</span></span>
+<span id="cb10-30"><a href="#cb10-30" tabindex="-1"></a><span class="co">#&gt;   Marvellous 0.2 - 0.4   -8.667     7.742 40.06       -29.42       12.0828</span></span>
+<span id="cb10-31"><a href="#cb10-31" tabindex="-1"></a><span class="co">#&gt;   Marvellous 0.2 - 0.6  -18.333     7.742 40.06       -39.08        2.4161</span></span>
+<span id="cb10-32"><a href="#cb10-32" tabindex="-1"></a><span class="co">#&gt;   Marvellous 0.4 - 0.6   -9.667     7.742 40.06       -30.42       11.0828</span></span>
+<span id="cb10-33"><a href="#cb10-33" tabindex="-1"></a><span class="co">#&gt;      Victory   0 - 0.2  -18.167     7.742 40.06       -37.01        0.6747</span></span>
+<span id="cb10-34"><a href="#cb10-34" tabindex="-1"></a><span class="co">#&gt;      Victory   0 - 0.4  -39.333     7.742 40.06       -58.17      -20.4920</span></span>
+<span id="cb10-35"><a href="#cb10-35" tabindex="-1"></a><span class="co">#&gt;      Victory 0.2 - 0.4  -21.167     7.742 40.06       -40.01       -2.3253</span></span>
+<span id="cb10-36"><a href="#cb10-36" tabindex="-1"></a><span class="co">#&gt;  statistic   p.value     p.adj</span></span>
+<span id="cb10-37"><a href="#cb10-37" tabindex="-1"></a><span class="co">#&gt;     -2.390   0.02166   0.09545</span></span>
+<span id="cb10-38"><a href="#cb10-38" tabindex="-1"></a><span class="co">#&gt;     -4.478   &lt; 1e-04 0.0003454</span></span>
+<span id="cb10-39"><a href="#cb10-39" tabindex="-1"></a><span class="co">#&gt;     -5.791   &lt; 1e-04   &lt; 1e-04</span></span>
+<span id="cb10-40"><a href="#cb10-40" tabindex="-1"></a><span class="co">#&gt;     -2.088   0.04317    0.1744</span></span>
+<span id="cb10-41"><a href="#cb10-41" tabindex="-1"></a><span class="co">#&gt;     -3.402  0.001531  0.008012</span></span>
+<span id="cb10-42"><a href="#cb10-42" tabindex="-1"></a><span class="co">#&gt;     -1.313    0.1966    0.5601</span></span>
+<span id="cb10-43"><a href="#cb10-43" tabindex="-1"></a><span class="co">#&gt;     -2.820  0.007427   0.03587</span></span>
+<span id="cb10-44"><a href="#cb10-44" tabindex="-1"></a><span class="co">#&gt;     -3.940 0.0003181  0.001743</span></span>
+<span id="cb10-45"><a href="#cb10-45" tabindex="-1"></a><span class="co">#&gt;     -5.188   &lt; 1e-04   &lt; 1e-04</span></span>
+<span id="cb10-46"><a href="#cb10-46" tabindex="-1"></a><span class="co">#&gt;     -1.119    0.2696    0.6798</span></span>
+<span id="cb10-47"><a href="#cb10-47" tabindex="-1"></a><span class="co">#&gt;     -2.368   0.02279   0.09988</span></span>
+<span id="cb10-48"><a href="#cb10-48" tabindex="-1"></a><span class="co">#&gt;     -1.249     0.219    0.6002</span></span>
+<span id="cb10-49"><a href="#cb10-49" tabindex="-1"></a><span class="co">#&gt;     -2.347   0.02398   0.06077</span></span>
+<span id="cb10-50"><a href="#cb10-50" tabindex="-1"></a><span class="co">#&gt;     -5.081   &lt; 1e-04   &lt; 1e-04</span></span>
+<span id="cb10-51"><a href="#cb10-51" tabindex="-1"></a><span class="co">#&gt;     -2.734  0.009268    0.0246</span></span>
+<span id="cb10-52"><a href="#cb10-52" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb10-53"><a href="#cb10-53" tabindex="-1"></a><span class="co">#&gt; SED: 7.742 (equal for all pairs)</span></span>
+<span id="cb10-54"><a href="#cb10-54" tabindex="-1"></a><span class="co">#&gt; LSD (5%, tukey): min 18.84, mean 20.37, max 20.75 (they differ: use each pair&#39;s p-value or LSD)</span></span>
+<span id="cb10-55"><a href="#cb10-55" tabindex="-1"></a><span class="co">#&gt; p-values: t tests, adjusted by &#39;tukey&#39;.</span></span>
+<span id="cb10-56"><a href="#cb10-56" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level within each level of Variety (not evidence that they are equal).</span></span>
+<span id="cb10-57"><a href="#cb10-57" tabindex="-1"></a>within <span class="ot">&lt;-</span> <span class="fu">subset</span>(pm_v<span class="sc">$</span>pairs, <span class="sc">!</span><span class="fu">is.na</span>(by))</span>
+<span id="cb10-58"><a href="#cb10-58" tabindex="-1"></a><span class="fu">head</span>(within[, <span class="fu">c</span>(<span class="st">&quot;level1&quot;</span>, <span class="st">&quot;level2&quot;</span>, <span class="st">&quot;by&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;p.adj&quot;</span>)])</span>
+<span id="cb10-59"><a href="#cb10-59" tabindex="-1"></a><span class="co">#&gt;            level1          level2          by  estimate        p.adj</span></span>
+<span id="cb10-60"><a href="#cb10-60" tabindex="-1"></a><span class="co">#&gt; 1   0:Golden Rain 0.2:Golden Rain Golden Rain -18.50000 9.544574e-02</span></span>
+<span id="cb10-61"><a href="#cb10-61" tabindex="-1"></a><span class="co">#&gt; 2   0:Golden Rain 0.4:Golden Rain Golden Rain -34.66667 3.454196e-04</span></span>
+<span id="cb10-62"><a href="#cb10-62" tabindex="-1"></a><span class="co">#&gt; 3   0:Golden Rain 0.6:Golden Rain Golden Rain -44.83333 5.393277e-06</span></span>
+<span id="cb10-63"><a href="#cb10-63" tabindex="-1"></a><span class="co">#&gt; 4 0.2:Golden Rain 0.4:Golden Rain Golden Rain -16.16667 1.743691e-01</span></span>
+<span id="cb10-64"><a href="#cb10-64" tabindex="-1"></a><span class="co">#&gt; 5 0.2:Golden Rain 0.6:Golden Rain Golden Rain -26.33333 8.011642e-03</span></span>
+<span id="cb10-65"><a href="#cb10-65" tabindex="-1"></a><span class="co">#&gt; 6 0.4:Golden Rain 0.6:Golden Rain Golden Rain -10.16667 5.601008e-01</span></span></code></pre></div>
 <p>or contrasts written with <code>specify_contrast()</code>, which
 refuses means that cannot be estimated:</p>
 <div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>cm <span class="ot">&lt;-</span> <span class="fu">specify_contrast</span>(<span class="fu">Kmatrix</span>(fm, <span class="st">&quot;N:Variety&quot;</span>),</span>
@@ -605,18 +729,48 @@ droplets. A volume mean averaged over both droplet sizes needs both, so
 it cannot be estimated. <code>predictmeans()</code> then averages over
 the droplet–volume combinations that exist and says so:</p>
 <div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>fs <span class="ot">&lt;-</span> <span class="fu">lm</span>(y <span class="sc">~</span> droplet <span class="sc">+</span> conc <span class="sc">+</span> vol, <span class="at">data =</span> spray)</span>
-<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>pv <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fs, <span class="st">&quot;vol&quot;</span>, <span class="at">pairwise =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>pv <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fs, <span class="st">&quot;vol&quot;</span>, <span class="at">adj =</span> <span class="st">&quot;none&quot;</span>)</span>
 <span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="co">#&gt; Warning: &#39;droplet&#39; and &#39;vol&#39; are confounded in the data: the means average over</span></span>
 <span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="co">#&gt; the combinations that exist (to say so: droplet/vol in the formula, leave one</span></span>
 <span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="co">#&gt; factor out, or weights = &quot;cells&quot;). No data for droplet:vol fine:130, fine:200,</span></span>
 <span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="co">#&gt; medium:400. The means of vol = 130, 200, 400 average only their observed cells;</span></span>
 <span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="co">#&gt; their pairs use the cells both means have (column &#39;over&#39;). See</span></span>
 <span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="co">#&gt; vignette(&quot;missing-cells&quot;).</span></span>
-<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a>pv<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;vol&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;n&quot;</span>, <span class="st">&quot;group&quot;</span>)]</span>
-<span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a><span class="co">#&gt;   vol estimate  std.error  n group</span></span>
-<span id="cb13-11"><a href="#cb13-11" tabindex="-1"></a><span class="co">#&gt; 1 130 5.030309 0.06844537 20    A </span></span>
-<span id="cb13-12"><a href="#cb13-12" tabindex="-1"></a><span class="co">#&gt; 2 200 5.246957 0.06844537 20    A </span></span>
-<span id="cb13-13"><a href="#cb13-13" tabindex="-1"></a><span class="co">#&gt; 3 400 4.731546 0.05588541 10     B</span></span></code></pre></div>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="fu">summary</span>(pv)</span>
+<span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;vol&#39; (lm model; df: residual)</span></span>
+<span id="cb13-11"><a href="#cb13-11" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb13-12"><a href="#cb13-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb13-13"><a href="#cb13-13" tabindex="-1"></a><span class="co">#&gt;  vol           over estimate std.error df conf.low conf.high group</span></span>
+<span id="cb13-14"><a href="#cb13-14" tabindex="-1"></a><span class="co">#&gt;  130 droplet medium    5.030   0.06845 46    4.893     5.168    a </span></span>
+<span id="cb13-15"><a href="#cb13-15" tabindex="-1"></a><span class="co">#&gt;  200 droplet medium    5.247   0.06845 46    5.109     5.385    a </span></span>
+<span id="cb13-16"><a href="#cb13-16" tabindex="-1"></a><span class="co">#&gt;  400   droplet fine    4.732   0.05589 46    4.619     4.844     b</span></span>
+<span id="cb13-17"><a href="#cb13-17" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb13-18"><a href="#cb13-18" tabindex="-1"></a><span class="co">#&gt; 3 pairwise comparisons; 2 with p &lt; 0.05.</span></span>
+<span id="cb13-19"><a href="#cb13-19" tabindex="-1"></a><span class="co">#&gt;   contrast estimate std.error df conf.low conf.high statistic  p.value</span></span>
+<span id="cb13-20"><a href="#cb13-20" tabindex="-1"></a><span class="co">#&gt;  130 - 200  -0.2166   0.12496 46  -0.4682   0.03489    -1.734  0.08967</span></span>
+<span id="cb13-21"><a href="#cb13-21" tabindex="-1"></a><span class="co">#&gt;  130 - 400   0.2988   0.08836 46   0.1209   0.47663     3.381 0.001481</span></span>
+<span id="cb13-22"><a href="#cb13-22" tabindex="-1"></a><span class="co">#&gt;  200 - 400   0.5154   0.08836 46   0.3375   0.69328     5.833  &lt; 1e-04</span></span>
+<span id="cb13-23"><a href="#cb13-23" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb13-24"><a href="#cb13-24" tabindex="-1"></a><span class="co">#&gt; SED: min 0.08836, mean 0.1006, max 0.125</span></span>
+<span id="cb13-25"><a href="#cb13-25" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 0.1779, mean 0.2024, max 0.2515 (they differ: use each pair&#39;s p-value or LSD)</span></span>
+<span id="cb13-26"><a href="#cb13-26" tabindex="-1"></a><span class="co">#&gt; p-values: t tests, not adjusted.</span></span>
+<span id="cb13-27"><a href="#cb13-27" tabindex="-1"></a><span class="co">#&gt; Means sharing a letter: no difference detected at the 5% level (not evidence that they are equal).</span></span>
+<span id="cb13-28"><a href="#cb13-28" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb13-29"><a href="#cb13-29" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb13-30"><a href="#cb13-30" tabindex="-1"></a><span class="co">#&gt; ! Some means average over the observed cells only (empty cells): 130, 200,</span></span>
+<span id="cb13-31"><a href="#cb13-31" tabindex="-1"></a><span class="co">#&gt;   400. They are not comparable with the others as averages; their pairs are</span></span>
+<span id="cb13-32"><a href="#cb13-32" tabindex="-1"></a><span class="co">#&gt;   compared on common cells (column &#39;over&#39;).</span></span>
+<span id="cb13-33"><a href="#cb13-33" tabindex="-1"></a><span class="co">#&gt; i Coefficient(s) not estimable (aliased, dropped by the fit): vol400. The</span></span>
+<span id="cb13-34"><a href="#cb13-34" tabindex="-1"></a><span class="co">#&gt;   factors named in the warning on empty cells are confounded in the data.</span></span>
+<span id="cb13-35"><a href="#cb13-35" tabindex="-1"></a><span class="co">#&gt;   Means and pairs that need them are NA or compared on common cells (column</span></span>
+<span id="cb13-36"><a href="#cb13-36" tabindex="-1"></a><span class="co">#&gt;   &#39;over&#39;).</span></span>
+<span id="cb13-37"><a href="#cb13-37" tabindex="-1"></a><span class="co">#&gt; i 1 of 3 pairs are judged differently by the average LSD than by their own</span></span>
+<span id="cb13-38"><a href="#cb13-38" tabindex="-1"></a><span class="co">#&gt;   test (LSDs 0.178 to 0.252): use the p-values or pairs$lsd.</span></span>
+<span id="cb13-39"><a href="#cb13-39" tabindex="-1"></a>pv<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;vol&quot;</span>, <span class="st">&quot;estimate&quot;</span>, <span class="st">&quot;std.error&quot;</span>, <span class="st">&quot;n&quot;</span>, <span class="st">&quot;group&quot;</span>)]</span>
+<span id="cb13-40"><a href="#cb13-40" tabindex="-1"></a><span class="co">#&gt;   vol estimate  std.error  n group</span></span>
+<span id="cb13-41"><a href="#cb13-41" tabindex="-1"></a><span class="co">#&gt; 1 130 5.030309 0.06844537 20     a</span></span>
+<span id="cb13-42"><a href="#cb13-42" tabindex="-1"></a><span class="co">#&gt; 2 200 5.246957 0.06844537 20     a</span></span>
+<span id="cb13-43"><a href="#cb13-43" tabindex="-1"></a><span class="co">#&gt; 3 400 4.731546 0.05588541 10     b</span></span></code></pre></div>
 <p>Read these means with the warning in mind: “volume 400” is “volume
 400 with fine droplets”, and its difference from volume 130 is also a
 difference between droplet sizes. The data cannot separate the two.</p>
@@ -661,12 +815,32 @@ better record of the design:</p>
 <div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a>fs2 <span class="ot">&lt;-</span> <span class="fu">lm</span>(y <span class="sc">~</span> conc <span class="sc">+</span> droplet<span class="sc">/</span>vol, <span class="at">data =</span> spray)</span>
 <span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>pn <span class="ot">&lt;-</span> <span class="fu">predictmeans</span>(fs2, <span class="st">&quot;vol&quot;</span>)</span>
 <span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="co">#&gt; &#39;vol&#39; is not a term of the model: its factors do not interact there, so these means are the sums of their effects (the differences between the levels of one factor are the same at every level of the others).</span></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="fu">cbind</span>(pn<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;vol&quot;</span>, <span class="st">&quot;estimate&quot;</span>)], <span class="at">fallback =</span> pv<span class="sc">$</span>means<span class="sc">$</span>estimate,</span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a>      <span class="at">cells =</span> <span class="fu">predictmeans</span>(fs, <span class="st">&quot;vol&quot;</span>, <span class="at">weights =</span> <span class="st">&quot;cells&quot;</span>)<span class="sc">$</span>means<span class="sc">$</span>estimate)</span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="co">#&gt;   vol estimate fallback    cells</span></span>
-<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="co">#&gt; 1 130 5.030309 5.030309 4.987406</span></span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="co">#&gt; 2 200 5.246957 5.246957 5.289860</span></span>
-<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="co">#&gt; 3 400 4.731546 4.731546 4.731546</span></span></code></pre></div>
+<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="fu">summary</span>(pn)</span>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;vol&#39; (lm model; df: residual)</span></span>
+<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="co">#&gt;  vol estimate std.error df conf.low conf.high</span></span>
+<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="co">#&gt;  130    5.030   0.06845 46    4.893     5.168</span></span>
+<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a><span class="co">#&gt;  200    5.247   0.06845 46    5.109     5.385</span></span>
+<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a><span class="co">#&gt;  400    4.732   0.05589 46    4.619     4.844</span></span>
+<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-13"><a href="#cb14-13" tabindex="-1"></a><span class="co">#&gt; SED: min 0.08836, mean 0.1006, max 0.125</span></span>
+<span id="cb14-14"><a href="#cb14-14" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 0.1779, mean 0.2024, max 0.2515</span></span>
+<span id="cb14-15"><a href="#cb14-15" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 3 pairs.</span></span>
+<span id="cb14-16"><a href="#cb14-16" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-17"><a href="#cb14-17" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb14-18"><a href="#cb14-18" tabindex="-1"></a><span class="co">#&gt; i Coefficient(s) not estimable (aliased, dropped by the fit):</span></span>
+<span id="cb14-19"><a href="#cb14-19" tabindex="-1"></a><span class="co">#&gt;   dropletfine:vol200, dropletmedium:vol400, dropletfine:vol400. &#39;conc&#39; and</span></span>
+<span id="cb14-20"><a href="#cb14-20" tabindex="-1"></a><span class="co">#&gt;   &#39;vol&#39; are confounded in the data: the means average over the combinations</span></span>
+<span id="cb14-21"><a href="#cb14-21" tabindex="-1"></a><span class="co">#&gt;   that exist (to say so: conc/vol in the formula, leave one factor out, or</span></span>
+<span id="cb14-22"><a href="#cb14-22" tabindex="-1"></a><span class="co">#&gt;   weights = &quot;cells&quot;). Means and pairs that need them are NA or compared on</span></span>
+<span id="cb14-23"><a href="#cb14-23" tabindex="-1"></a><span class="co">#&gt;   common cells (column &#39;over&#39;).</span></span>
+<span id="cb14-24"><a href="#cb14-24" tabindex="-1"></a><span class="fu">cbind</span>(pn<span class="sc">$</span>means[, <span class="fu">c</span>(<span class="st">&quot;vol&quot;</span>, <span class="st">&quot;estimate&quot;</span>)], <span class="at">fallback =</span> pv<span class="sc">$</span>means<span class="sc">$</span>estimate,</span>
+<span id="cb14-25"><a href="#cb14-25" tabindex="-1"></a>      <span class="at">cells =</span> <span class="fu">predictmeans</span>(fs, <span class="st">&quot;vol&quot;</span>, <span class="at">weights =</span> <span class="st">&quot;cells&quot;</span>)<span class="sc">$</span>means<span class="sc">$</span>estimate)</span>
+<span id="cb14-26"><a href="#cb14-26" tabindex="-1"></a><span class="co">#&gt;   vol estimate fallback    cells</span></span>
+<span id="cb14-27"><a href="#cb14-27" tabindex="-1"></a><span class="co">#&gt; 1 130 5.030309 5.030309 4.987406</span></span>
+<span id="cb14-28"><a href="#cb14-28" tabindex="-1"></a><span class="co">#&gt; 2 200 5.246957 5.246957 5.289860</span></span>
+<span id="cb14-29"><a href="#cb14-29" tabindex="-1"></a><span class="co">#&gt; 3 400 4.731546 4.731546 4.731546</span></span></code></pre></div>
 </div>
 <div id="confounded-within-another-factor" class="section level3">
 <h3>Confounded within another factor</h3>
@@ -692,7 +866,32 @@ date:</p>
 <span id="cb15-16"><a href="#cb15-16" tabindex="-1"></a><span class="co">#&gt; d3:B:P3; farm:pasture F2:P1, F4:P1, F2:P2, F3:P2, F4:P2, F2:P3, .... The means</span></span>
 <span id="cb15-17"><a href="#cb15-17" tabindex="-1"></a><span class="co">#&gt; of date:trt = d1:A, d1:B, d2:A, d2:B, d3:A, d3:B average only their observed</span></span>
 <span id="cb15-18"><a href="#cb15-18" tabindex="-1"></a><span class="co">#&gt; cells; their pairs use the cells both means have (column &#39;over&#39;). See</span></span>
-<span id="cb15-19"><a href="#cb15-19" tabindex="-1"></a><span class="co">#&gt; vignette(&quot;missing-cells&quot;).</span></span></code></pre></div>
+<span id="cb15-19"><a href="#cb15-19" tabindex="-1"></a><span class="co">#&gt; vignette(&quot;missing-cells&quot;).</span></span>
+<span id="cb15-20"><a href="#cb15-20" tabindex="-1"></a><span class="fu">summary</span>(pp)</span>
+<span id="cb15-21"><a href="#cb15-21" tabindex="-1"></a><span class="co">#&gt; Predicted means for &#39;date:trt&#39; (lm model; df: residual)</span></span>
+<span id="cb15-22"><a href="#cb15-22" tabindex="-1"></a><span class="co">#&gt; Confidence limits: 95%</span></span>
+<span id="cb15-23"><a href="#cb15-23" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb15-24"><a href="#cb15-24" tabindex="-1"></a><span class="co">#&gt;  date trt                      over estimate std.error df conf.low conf.high</span></span>
+<span id="cb15-25"><a href="#cb15-25" tabindex="-1"></a><span class="co">#&gt;    d1   A               farm F1, F2    2.302   0.09555 40    2.109     2.495</span></span>
+<span id="cb15-26"><a href="#cb15-26" tabindex="-1"></a><span class="co">#&gt;    d1   B               farm F1, F2    2.770   0.09555 40    2.577     2.964</span></span>
+<span id="cb15-27"><a href="#cb15-27" tabindex="-1"></a><span class="co">#&gt;    d2   A               farm F1, F2    3.236   0.09555 40    3.043     3.429</span></span>
+<span id="cb15-28"><a href="#cb15-28" tabindex="-1"></a><span class="co">#&gt;    d2   B               farm F1, F2    3.792   0.09555 40    3.599     3.986</span></span>
+<span id="cb15-29"><a href="#cb15-29" tabindex="-1"></a><span class="co">#&gt;    d3   A farm:pasture F3:P1, F4:P4    4.264   0.13513 40    3.991     4.537</span></span>
+<span id="cb15-30"><a href="#cb15-30" tabindex="-1"></a><span class="co">#&gt;    d3   B farm:pasture F3:P1, F4:P4    4.789   0.13513 40    4.516     5.062</span></span>
+<span id="cb15-31"><a href="#cb15-31" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb15-32"><a href="#cb15-32" tabindex="-1"></a><span class="co">#&gt; SED: min 0.1351, mean 0.1551, max 0.1911</span></span>
+<span id="cb15-33"><a href="#cb15-33" tabindex="-1"></a><span class="co">#&gt; LSD (5%): min 0.2731, mean 0.3134, max 0.3862</span></span>
+<span id="cb15-34"><a href="#cb15-34" tabindex="-1"></a><span class="co">#&gt; No comparisons asked for: adj = &quot;none&quot; (or a method, e.g. &quot;tukey&quot;) compares the 15 pairs.</span></span>
+<span id="cb15-35"><a href="#cb15-35" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb15-36"><a href="#cb15-36" tabindex="-1"></a><span class="co">#&gt; Advice:</span></span>
+<span id="cb15-37"><a href="#cb15-37" tabindex="-1"></a><span class="co">#&gt; ! Some means average over the observed cells only (empty cells): d1:A,</span></span>
+<span id="cb15-38"><a href="#cb15-38" tabindex="-1"></a><span class="co">#&gt;   d1:B, d2:A, d2:B, d3:A, .... They are not comparable with the others as</span></span>
+<span id="cb15-39"><a href="#cb15-39" tabindex="-1"></a><span class="co">#&gt;   averages; their pairs are compared on common cells (column &#39;over&#39;).</span></span>
+<span id="cb15-40"><a href="#cb15-40" tabindex="-1"></a><span class="co">#&gt; i Coefficient(s) not estimable (aliased, dropped by the fit):</span></span>
+<span id="cb15-41"><a href="#cb15-41" tabindex="-1"></a><span class="co">#&gt;   dated3:farmF2, dated1:farmF3, dated2:farmF3, dated1:farmF4, .... The</span></span>
+<span id="cb15-42"><a href="#cb15-42" tabindex="-1"></a><span class="co">#&gt;   factors named in the warning on empty cells are confounded in the data.</span></span>
+<span id="cb15-43"><a href="#cb15-43" tabindex="-1"></a><span class="co">#&gt;   Means and pairs that need them are NA or compared on common cells (column</span></span>
+<span id="cb15-44"><a href="#cb15-44" tabindex="-1"></a><span class="co">#&gt;   &#39;over&#39;).</span></span></code></pre></div>
 <p>Farm and pasture do not interact in the model, and at each date the
 farm is known from the pasture: the farm terms add nothing to the fit
 (their coefficients are aliased). The package finds the pair of factors
@@ -712,25 +911,32 @@ the model without <code>farm</code>:</p>
 <span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a><span class="co">#&gt; 6   d3   B 4.789150     4.789150</span></span></code></pre></div>
 <p>(The remaining warning for <code>fp0</code> is about date d3, where
 two pasture types were not sampled: an ordinary empty cell.)</p>
-<p>Before this rule (decided 2026-11-16) such means were
-<code>NA</code>; in predictmeans 1.x they were the same averages,
-without a warning that said why.</p>
+<p>In predictmeans 1.x such means were the same averages, without a
+warning that said why; early 2.0 development versions gave
+<code>NA</code>.</p>
 </div>
 </div>
 <div id="checklist" class="section level2">
 <h2>Checklist</h2>
 <ul>
 <li>Look at the <code>n</code> and <code>estimable</code> columns of the
-<code>means</code> table, and at warnings and messages.</li>
+<code>means</code> table, and at warnings, messages and
+<code>advice()</code>.</li>
 <li>Compare means that average over the same cells; use
 <code>atvar</code> or contrasts within the observed cells when some are
 empty.</li>
+<li>Report a mean with <code>over</code> as the average over the cells
+it names, and a mean that is <code>NA</code> as not estimable from this
+design; do not fill it in.</li>
 <li>When the warning says two factors are confounded, the means are over
 the combinations that exist. Write the structure into the model
 (nesting, or leave out the factor that adds nothing) so that the model
 says what the means are; <code>weights = &quot;cells&quot;</code> gives a
 different, frequency-weighted mean.</li>
 </ul>
+<p>Curves along a covariate with an empty cell (<code>semipred()</code>
+of <code>semireg()</code> fits) follow the same rules:
+<code>vignette(&quot;smooth&quot;, package = &quot;predictmeans&quot;)</code>.</p>
 </div>
 
 

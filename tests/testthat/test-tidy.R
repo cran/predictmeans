@@ -83,13 +83,14 @@ test_that("permutation p-values in pairs equal the legacy p-value matrix", {
   expect_identical(pm$settings$nperm, 19L)
 })
 
-test_that("printing is unchanged and the stable slots have fixed names", {
+test_that("the legacy print hides the stable slots, which have fixed names", {
   fm <- lm(yield ~ nitro*Variety, data = oats_fac())
   pm <- predictmeans(fm, "nitro:Variety", atvar = "Variety", adj = "BH", plot = FALSE)
   expect_s3_class(pm, c("predictmeans", "pdmlist"))
-  out <- capture.output(print(pm))
+  out <- capture.output(print(pm, legacy = TRUE))
+  expect_true(any(grepl("Predicted Means", out, fixed = TRUE)))
   expect_false(any(grepl("^\\$means|^\\$pairs|^\\$settings", out)))
-  expect_identical(names(tidy.predictmeans(pm))[1:2], c("nitro", "Variety"))
+  expect_identical(names(tidy.predictmeans(pm))[1:2], c("Variety", "nitro"))
   expect_true(all(c("estimate", "std.error", "df", "conf.low", "conf.high", "group", "n", "estimable") %in%
                     names(as.data.frame(pm))))
   expect_true(all(c("level1", "level2", "by", "estimate", "std.error", "df", "statistic", "p.value",
@@ -104,7 +105,7 @@ test_that("coef() and vcov() of the means match emmeans and give the pairs' SEs"
   Ou <- oats_fac()
   Ou <- Ou[-sample(nrow(Ou), 9), ]
   fm <- lmer(yield ~ nitro*Variety + (1|Block/Variety), data = Ou)
-  pm <- predictmeans(fm, "nitro:Variety", pairwise = TRUE, df_method = "KR-expected", plot = FALSE)
+  pm <- predictmeans(fm, "nitro:Variety", adj = "none", df_method = "KR-expected", plot = FALSE)
   em <- emmeans::emmeans(fm, ~nitro:Variety, lmer.df = "kenward-roger")
   b <- coef(pm)
   V <- vcov(pm)
@@ -121,7 +122,7 @@ test_that("coef() and vcov() of the means match emmeans and give the pairs' SEs"
 test_that("marginaleffects::hypotheses() works on predictmeans results", {
   skip_if_not_installed("marginaleffects")
   fm <- lm(yield ~ Block + nitro*Variety, data = oats_fac())
-  pm <- predictmeans(fm, "nitro", pairwise = TRUE, plot = FALSE)
+  pm <- predictmeans(fm, "nitro", adj = "none", plot = FALSE)
   # newer marginaleffects only accepts classes listed in this option
   op <- options(marginaleffects_model_classes = c(getOption("marginaleffects_model_classes"), "predictmeans"))
   on.exit(options(op), add = TRUE)

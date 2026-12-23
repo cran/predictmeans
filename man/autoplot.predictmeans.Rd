@@ -3,6 +3,7 @@
 \name{autoplot.predictmeans}
 \alias{autoplot.predictmeans}
 \alias{plot.predictmeans}
+\alias{print.predictmeans}
 \alias{summary.predictmeans}
 \alias{print.summary.predictmeans}
 \alias{autoplot.pm_bayesmeans}
@@ -14,15 +15,18 @@
          scale = c("auto", "model", "response"),
          data = FALSE, x = NULL, group = NULL, panel = NULL,
          scales = c("fixed", "free_y"), lines = TRUE,
-         jitter = 0.1, values = FALSE, ...)
+         jitter = 0.1, values = FALSE, letters = FALSE, ...)
 
 \method{plot}{predictmeans}(x, ...)
 
 \method{plot}{pm_bayesmeans}(x, ...)
 
-\method{summary}{predictmeans}(object, digits = 4, ...)
+\method{print}{predictmeans}(x, digits = getOption("predictmeans.digits", 4),
+      legacy = identical(getOption("predictmeans.print"), "legacy"), ...)
 
-\method{print}{summary.predictmeans}(x, ...)
+\method{summary}{predictmeans}(object, digits = getOption("predictmeans.digits", 4), ...)
+
+\method{print}{summary.predictmeans}(x, digits = x$digits, pairs_table = TRUE, ...)
 
 \method{autoplot}{pm_bayesmeans}(
   object,
@@ -56,7 +60,7 @@ when the means are back-transformed, else \code{"model"}. LSD and SED bars exist
 or of the \code{"pairs"}.}
 
 \item{\dots}{For \code{plot()}: arguments of \code{autoplot()}, with \code{xvar} for its \code{x} (in \code{plot()} \code{x} is the
-result). Otherwise not used.}
+result). In \code{autoplot()} an argument the method does not take stops (a misspelled one names the closest, e.g. \code{typr} for \code{type}).}
 
 \item{x, group, panel}{Names of factors of \code{modelterm} for the x axis, the lines (colours) and the panels.
 The defaults: with \code{atvar}, the panels are its levels and x the first other factor; else x is the first
@@ -89,7 +93,22 @@ factors of \code{modelterm} and the response).}
 
 \item{values}{For \code{type = "pvalue"}: print each p-value on its tile (the default is \code{FALSE}).}
 
-\item{digits}{Number of significant digits printed (plus two).}
+\item{letters}{For bar charts (\code{type = "bar"}; other types stop): \code{TRUE} writes the letters of the result
+(column \code{group} of \code{means}, as printed) above each bar, draws one average LSD bar for the whole chart
+(the mean of the LSDs of the pairs the letters compare; \code{interval = "none"} for no bar) and no error bars,
+and says in one caption sentence what the letters mean (level, adjustment, within which \code{atvar} levels) and
+what the bar is. No LSD bar on the response scale (an LSD is a difference on the model scale) or with
+\code{scales = "free_y"} (one bar cannot be read across panels). The result must have letters (comparisons asked for with \code{adj}, \code{atvar} or
+\code{letter_ci}). For a journal figure add \code{\link{pm_figure}}.}
+
+\item{digits}{Significant digits printed (4 by default). \code{options(predictmeans.digits = )} sets it for
+every print and summary method of the package; \code{\link{pm_publish}} has its own \code{digits} (decimals, 2).}
+
+\item{legacy}{\code{TRUE} prints the tables of predictmeans 1.x (\code{"Predicted Means"},
+\code{"Standard Error of Means"}, ...), as \code{print()} did up to version 2.0.2; \code{options(predictmeans.print =
+"legacy")} makes it the default. The 1.x tables stay elements of the result either way.}
+
+\item{pairs_table}{\code{FALSE} leaves out the table of pairs (as \code{print()}).}
 }
 \value{
 \code{autoplot()} returns a \code{ggplot} object; \code{plot()} prints it and returns it invisibly;
@@ -98,8 +117,10 @@ factors of \code{modelterm} and the response).}
 \description{
 \code{autoplot()} draws a \code{\link{predictmeans}} result as a \pkg{ggplot2} object: the means with one LSD
 bar (as predictmeans 1.x), as bars, as horizontal confidence intervals, or the pairwise p-values.
-\code{plot()} draws the same and prints it. \code{summary()} prints the means with a footer that states the
-degrees of freedom, the SED and LSD ranges, the p-value adjustment and the covariate values used. All are built
+\code{plot()} draws the same and prints it. \code{print()} shows the means with a footer that states the
+degrees of freedom, the number of pairs and how many differ, the SED and LSD ranges, the p-value adjustment and
+the covariate values used; \code{summary()} shows the same with the table of pairs (at most 50 rows; all are in
+the \code{pairs} element). The column names are those of the \code{means} and \code{pairs} tables. All are built
 from the \code{means} and \code{pairs} tables of the result: they do not compute statistics, so they can be used
 in reports and Shiny apps (e.g. \code{renderPlot(autoplot(pm))}) or made interactive with
 \code{plotly::ggplotly()}. Titles, labels and font sizes are changed with \pkg{ggplot2}, e.g.
@@ -115,6 +136,7 @@ in reports and Shiny apps (e.g. \code{renderPlot(autoplot(pm))}) or made interac
   ggplot2::autoplot(pm)
   ggplot2::autoplot(pm, data = TRUE)
   ggplot2::autoplot(pm, type = "bar")
+  ggplot2::autoplot(pm, type = "bar", letters = TRUE)
   ggplot2::autoplot(pm, type = "ci")
   ggplot2::autoplot(pm, type = "pvalue")
   plot(predictmeans(fm, "nitro:Variety"), xvar = "Variety", group = "nitro")
@@ -125,5 +147,5 @@ in reports and Shiny apps (e.g. \code{renderPlot(autoplot(pm))}) or made interac
 \code{\link{predictmeans}}, \code{\link{tidy.predictmeans}}, \code{\link{pm_data}}, \code{\link{advice}}
 }
 \author{
-Dongwen Luo, Siva Ganesh and John Koolaard
+Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 }

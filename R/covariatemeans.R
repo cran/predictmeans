@@ -1,4 +1,4 @@
-#' Predicted Means of a Linear Model with Covariate Variable(s)
+#' Predicted Means along a Covariate (Curves)
 #'
 #' @description
 #' Predicted means along a covariate for each level of a factor term (curves) with their confidence limits, or
@@ -14,9 +14,13 @@
 #'   band=c("pointwise", "simultaneous"), bias_adjust=FALSE, sigma=NULL,
 #'   mean_type=c("conditional", "overall"), vcov=NULL,
 #'   plot=getOption("predictmeans.plot", FALSE), plot_args=list(), ...)
-#' @param model A fitted model, as for \code{\link{predictmeans}} (\code{aov}, \code{lm}, \code{glm}, \code{gls}, \code{lme}, \code{lmer}, \code{glmer}, \code{glmmTMB}, \code{gam}).
-#' @param modelterm Name (in "quotes") of the factor term whose lines are predicted, e.g. "A" or "A:B",
-#'   given exactly as it appears in the printed model.
+#' @param model A fitted model, as for \code{\link{predictmeans}}. A
+#'   \code{\link{semireg}} fit is passed to \code{\link{semipred}} (the curves with their smooths, its result and
+#'   class); the arguments \code{semipred()} does not have (\code{as_is}, \code{data}, \code{cov_reduce},
+#'   \code{exclude}, \code{weights}, \code{df_method}, \code{vcov_adjust}, \code{vcov}, and \code{plot_args}
+#'   names of \code{covariatemeans()} only, such as \code{mtitle}) stop there unless at their defaults.
+#' @param modelterm Name (in "quotes") of the factor term whose lines are predicted, e.g. "A" or "A:B" (the
+#'   order of the factors does not matter); \code{NULL} for one line.
 #' @param covariate Name (in "quotes") of a covariate of \code{model}, or two names for surfaces (then \code{at}
 #'   is a matrix with a column per covariate, or \code{NULL} for a grid; not with \code{contr} or \code{as_is}).
 #' @param as_is \code{TRUE}: each line only over the range of the covariate observed in its group (rows outside it are
@@ -24,16 +28,19 @@
 #' @param at The values of \code{covariate} at which the lines are predicted (\code{covariateV} before 2.0); by
 #'   default 50 values over the observed range. See \code{\link{Kmatrix}}.
 #' @param data The data used to fit the model; needed in some cases, e.g. when a variable is transformed in the model formula.
+#'   Without it the data are read again from the model's call or environment and checked against the fit, as in
+#'   \code{\link{predictmeans}}.
 #' @param conf_level The confidence level of the limits, the default is 0.95 (\code{level = 0.05} before 2.0). The limits
 #'   are for each line on its own: whether the bands of two groups overlap is not a test of their difference
 #'   (the lines are estimated from the same model and are correlated; see \code{letter_ci} in
 #'   \code{\link{predictmeans}}). Use \code{contr} for the band of the difference between two groups, or compare
 #'   groups at chosen covariate values with \code{\link{predictmeans}} (\code{covariate = }) and their slopes
 #'   with \code{\link{pm_slopes}}.
-#' @param trans A function object for calculating the back transformed means, e.g. \code{trans=exp}. When it is
-#'   not given, the inverse link of the model is used, or the inverse of a transformation of the response in the
-#'   model formula (\code{log(y)}, \code{sqrt(y)}, ...; see \code{\link{predictmeans}}), with a message;
-#'   \code{trans = I} keeps the model scale. The back-transformed line is the back-transformed fitted value.
+#' @param trans Usually not needed: the inverse link of the model is used, or the exact inverse of a transformation
+#'   of the response in the model formula (\code{log(y)}, \code{log(y + c)}, \code{sqrt(y)}, ...; see
+#'   \code{\link{predictmeans}}), with a message. Give it only for a transformation predictmeans cannot see, or
+#'   \code{trans = I} for no back-transformation; one that is not the inverse of the formula's transformation
+#'   gives a warning. The back-transformed line is the back-transformed fitted value.
 #'   (Before 2.0 half the standard error of the fitted value was added inside \code{exp()} for a log.)
 #' @param plot_args Superseded by the arguments of \code{\link{autoplot.pm_curves}}, kept for 1.x scripts: a named
 #'   list (names may be abbreviated) of \code{trellis} (\code{FALSE}: one panel; \code{panel = character(0)}),
@@ -69,7 +76,9 @@
 #'   band, is returned and plotted instead of the lines. See \sQuote{Comparing two lines}.
 #' @param contr_scale With \code{contr}: what is plotted. \code{"model"} (the default) is the difference on
 #'   the scale of the model, where the test is made; for a log link or a log response it is shown as the ratio
-#'   of the two lines and for a logit link as the odds ratio (exact: exp of the difference and of its limits).
+#'   of the two lines and for a logit link as the odds ratio (exact: exp of the difference and of its limits),
+#'   drawn on a log axis with the reference line at 1; the difference itself stays in the table (\code{diff},
+#'   \code{LL}, \code{UL}).
 #'   \code{"response"} is the difference of the back-transformed lines, in the units of the response, with a
 #'   delta-method band; it describes the size of the difference, the test stays on the model scale.
 #' @param band With \code{contr}: \code{"pointwise"} (the default) gives limits at the confidence level \code{conf_level} for
@@ -149,7 +158,7 @@
 #' \code{mean_type = "overall"} (\code{predictmeans()}, \code{covariatemeans()}, \code{semipred()}) gives the overall
 #' means and their ratios.
 #' @section Bayesian fits:
-#' For \code{brmsfit} and \code{stanreg} fits (see \code{\link{pm_draws}}) each point of a curve, and with
+#' For \code{brmsfit}, \code{stanreg} and \code{MCMCglmm} fits (see \code{\link{pm_draws}}) each point of a curve, and with
 #' \code{contr} each difference, is summarised from the posterior draws: posterior median, posterior SD and
 #' equal-tailed pointwise interval (with \code{band = "simultaneous"} the Besag et al. (1995) band over the covariate
 #' values), and the probability of direction of the differences; the back-transformation is applied to each draw.
@@ -171,7 +180,7 @@
 #'   denominator df, F, p-value), and the ranges of the covariate where the band leaves out zero.}
 #' @seealso \code{\link{autoplot.pm_curves}}, \code{\link{tidy.pm_curves}}, \code{\link{advice}}, \code{\link{pm_slopes}}, \code{\link{predictmeans}}
 #' @author
-#' Dongwen Luo, Siva Ganesh and John Koolaard
+#' Dongwen Luo, Siva Ganesh, John Koolaard and James Curran
 #' @examples
 #'   library(predictmeans)
 #'   data(Oats, package="nlme")
@@ -203,6 +212,9 @@ covariatemeans <- function (model, modelterm=NULL, covariate, as_is=FALSE, at=NU
     model <- pm_gam_set_lp(model, mean_type)          # a linear predictor of a gam with several (R/adapter.R)
     mean_type <- "conditional"
   }
+  # semireg() fits: the curves with their smooths, by semipred() (before: the fixed part only, without a word;
+  # found by the AI evaluation, dev/ai-eval, 2026-12-08)
+  if (inherits(model, "semireg")) return(pm_cov_semireg(match.call(), model, parent.frame()))
   pre <- pm_curve_preamble("covariatemeans", match.call(), formals(sys.function()), conf_level, plot_args, plot,
                            model, mean_type)
   level <- pre$level; mean_type <- pre$mean_type; draw <- pre$draw
@@ -210,7 +222,7 @@ covariatemeans <- function (model, modelterm=NULL, covariate, as_is=FALSE, at=NU
   dfa <- pm_df_arg(df_method, eval(formals(sys.function())$df_method))
   df_method <- dfa$method
   Df <- dfa$Df
-  if (inherits(model, "MCMCglmm") && is.data.frame(data)) attr(model, "pm_data") <- data   # (R/bayes.R)
+  model <- pm_attach_fit_rows(model, data)     # (the user's data travel with the fit; R/utils-refit.R)
   model <- pm_means_model(model)     # by strata (R/aovlist.R)
   if (identical(mean_type, "overall") && !isFALSE(bias_adjust)) {
     stop("mean_type = \"overall\" cannot be combined with 'bias_adjust'.", call. = FALSE)
@@ -304,6 +316,9 @@ covariatemeans <- function (model, modelterm=NULL, covariate, as_is=FALSE, at=NU
   # along it, only differences between curves (above, 'contr')
   est <- attr(ctr.matrix$K, "estimable")
   if (is.null(est)) est <- rep(TRUE, nrow(ctr.matrix$K))
+  if (!any(est) && any(is.na(ctr.matrix$K)) && !is.null(soap <- pm_soap_na_text(model, "'at', and cov_reduce for the other covariates"))) {
+    stop("No point of the curves can be predicted. ", soap, call. = FALSE)        # (R/advice.R)
+  }
   if (!any(est)) {
     stop("The curves of ", paste(modelterm, collapse = ":"), " along ", paste(covariate, collapse = ", "),
          " cannot be estimated: the data do not identify them under this model (e.g. ",
@@ -337,6 +352,12 @@ covariatemeans <- function (model, modelterm=NULL, covariate, as_is=FALSE, at=NU
   pltdf$yhat <- as.numeric(KK%*%bhat)
   pltdf$ses <- sqrt(rowSums((KK %*% mp$vcov) * KK))            # diag(K V K') without the m x m product
   pltdf$yhat[!est] <- pltdf$ses[!est] <- NA
+  # points that use completely separated rows: the fitted value is its limit, no SE or limits (R/fit-health.R)
+  health <- pm_fit_health(model)
+  sa <- pm_separated_apply(KK, health, pltdf$yhat, pltdf$ses)
+  pltdf$yhat <- sa$est
+  pltdf$ses <- sa$se
+  sep_rows <- sa$sep
 
   Df_arg <- Df
   if (is.null(Df) || all(Df%in%c("NULL", ""))) {
@@ -355,7 +376,7 @@ covariatemeans <- function (model, modelterm=NULL, covariate, as_is=FALSE, at=NU
       if (!is.null(resp_trans)) {
         trans <- resp_trans$fun
         message("The response is ", resp_trans$label, ": the fitted lines are back-transformed to the original scale ",
-                "(trans = I for the model scale).")
+                "(trans = I: no back-transformation).")
       }
     }
   }
@@ -404,6 +425,7 @@ covariatemeans <- function (model, modelterm=NULL, covariate, as_is=FALSE, at=NU
       ndf0 <- ndf[ndf$Freq==0, , drop=FALSE]
       ndf0$factors <- factor(do.call("paste", c(ndf0[, vars, drop=FALSE], sep=":")))
       keep <- !pltdf$factors%in%ndf0$factors
+      sep_rows <- sep_rows[keep]
       pltdf <- pltdf[keep, ]
       means_tab <- means_tab[keep, , drop = FALSE]
       rownames(means_tab) <- NULL
@@ -412,14 +434,16 @@ covariatemeans <- function (model, modelterm=NULL, covariate, as_is=FALSE, at=NU
   pltdf[, c("Mean", "LL", "UL")] <- lapply(pltdf[, c("Mean", "LL", "UL")], as.numeric)
 
   settings <- pm_curve_settings(model, modelterm, covariate, level, pm_cov_df_label(inf, Df_arg), mean_type,
-                                pm_curve_back_label(model, trans_arg, bt), vcov_adjust = isTRUE(inf$vcov_adjust),
+                                pm_curve_back_label(model, trans_arg, bt),
+                                covariates = pm_cov_fixed(ctr.matrix$fctnames, c(vars, covariate)), vcov_adjust = isTRUE(inf$vcov_adjust),
                                 vcov = if (is.null(inf$vcov_label)) "model" else inf$vcov_label,
                                 response = pm_cov_response(model, trans_arg, bt),
                                 bias_adjust = if (!is.null(bt)) bt$sd,
                                 df_cases = pm_df_cases(inf, user = !is.null(Df_arg) && !all(Df_arg %in% c("NULL", ""))))
   out <- pm_curve_result(means = means_tab, settings = settings, legacy = list(plt = FALSE, pred_df = pltdf))
   attr(out, "plot_data") <- plot_data
-  out <- pm_add_advice(out, tryCatch(pm_covariatemeans_advice(out, model), error = function(e) NULL))
+  attr(out, "sep_na") <- sum(sep_rows & is.na(means_tab$estimate))   # (no limit of one sign: not "not estimable")
+  out <- pm_add_advice(out, tryCatch(pm_covariatemeans_advice(out, model, health = health), error = function(e) NULL))
   pm_curve_add_plot(out, pargs, draw)
 }
 
@@ -461,10 +485,16 @@ pm_cov_difference <- function(contr, KK, pltdf, vars, covariate, modelterm, mp, 
   Kb <- KK[b, , drop = FALSE]
   L <- Ka - Kb
   df <- if (is.null(Df) || all(Df %in% c("NULL", ""))) inf$df(L, modelterm) else rep_len(Df, nrow(L))
+  # (differences with a completely separated level, R/fit-health.R: no test, and the Scheffe band's rank is that
+  # of the other rows)
+  health <- pm_fit_health(model)
+  bndL <- pm_separated_rows(L, health)
   # the lines differ anywhere? the joint F test of the differences (a basis of L)
-  qL <- qr(t(L))
+  # (points with an NA basis, a soap film outside its boundary: NA in the table, left out of the test and its rank)
+  Lk <- L[!bndL & rowSums(!is.finite(L)) == 0, , drop = FALSE]
+  qL <- qr(t(Lk))
   r <- qL$rank
-  test <- tryCatch(stats::setNames(inf$ftest(L[qL$pivot[seq_len(r)], , drop = FALSE], modelterm),
+  test <- if (any(bndL)) NULL else tryCatch(stats::setNames(inf$ftest(Lk[qL$pivot[seq_len(r)], , drop = FALSE], modelterm),
                                    c("numDF", "denDF", "F", "p.value")), error = function(e) NULL)
   # pointwise: t; simultaneous over the covariate: Scheffe with the rank of L
   # (straight lines: Working-Hotelling), from pm_adjust_crit() (R/p-adjust.R)
@@ -476,9 +506,10 @@ pm_cov_difference <- function(contr, KK, pltdf, vars, covariate, modelterm, mp, 
   # the back-transformation: the inverse link, the response transformation
   # in the formula, or 'trans' (trans = I: the model scale only)
   bt <- pm_cov_back(model, trans, bias_adjust, sigma, rg = rg)
-  res <- if (is.null(bt$v)) pm_diff_table(x[a], Ka, Kb, mp$coef, mp$vcov, df, crit, h = bt$h, d1 = bt$d, kind = bt$kind)
+  res <- if (is.null(bt$v)) pm_diff_table(x[a], Ka, Kb, mp$coef, mp$vcov, df, crit, h = bt$h, d1 = bt$d, kind = bt$kind,
+                                          health = health)
     else pm_diff_table(x[a], Ka, Kb, mp$coef, mp$vcov, df, crit, h = bt$hv, d1 = bt$dv, kind = bt$kind,
-                       va = bt$v[a], vb = bt$v[b])
+                       va = bt$v[a], vb = bt$v[b], health = health)
   # the stable table (R/curves.R): pointwise limits, and with a simultaneous
   # band the Scheffe p-values and limits
   simult <- band == "simultaneous"
@@ -490,21 +521,46 @@ pm_cov_difference <- function(contr, KK, pltdf, vars, covariate, modelterm, mp, 
   out <- res$table
   names(out)[1] <- covariate
   settings <- pm_curve_settings(model, modelterm, covariate, level, pm_cov_df_label(inf, Df), mean_type,
-                                pm_curve_back_label(model, trans, bt), contr = levs[k], band = band,
+                                pm_curve_back_label(model, trans, bt),
+                                covariates = pm_cov_fixed(pltdf, c(vars, covariate, "Mean", "LL", "UL")), contr = levs[k], band = band,
                                 df_cases = pm_df_cases(inf, user = !is.null(Df) && !all(Df %in% c("NULL", ""))),
                                 test = if (!is.null(test)) data.frame(df1 = test[["numDF"]], df2 = test[["denDF"]],
-                                                                      F.ratio = test[["F"]], p.value = test[["p.value"]]),
+                                                                      statistic = test[["F"]], p.value = test[["p.value"]]),
                                 vcov_adjust = isTRUE(inf$vcov_adjust),
                                 vcov = if (is.null(inf$vcov_label)) "model" else inf$vcov_label,
                                 response = pm_cov_response(model, trans, bt), contr_scale = contr_scale,
                                 bias_adjust = bt$sd)
   out <- pm_curve_result(pairs = pairs, settings = settings,
                          legacy = list(plt = FALSE, pred_df = out, test = test, significant = res$significant))
-  pm_add_advice(out, tryCatch(pm_covariatemeans_advice(out, model), error = function(e) NULL))
+  curve_df <- tryCatch(inf$df(rbind(Ka, Kb), modelterm), error = function(e) NULL)
+  pm_add_advice(out, tryCatch(pm_covariatemeans_advice(out, model, curve_df, health), error = function(e) NULL))
 }
 
 ## The plot settings of covariatemeans() ('plot_args', superseded by the
 ## arguments of autoplot.pm_curves(); R/autoplot-curves.R maps them).
+## covariatemeans() on a semireg() fit: the same call to semipred(), which has the smooths. 'cl': the call of
+## covariatemeans(); 'model' the fit already evaluated (not evaluated twice). Arguments of covariatemeans() that
+## semipred() lacks stop unless at their defaults; semipred()'s own arguments are not taken through '...'.
+pm_cov_semireg <- function(cl, model, env) {
+  defaults <- list(as_is = FALSE, weights = "equal", df_method = "auto", vcov_adjust = TRUE, cov_reduce = NULL,
+                   data = NULL, exclude = NULL, vcov = NULL)
+  given <- intersect(names(cl)[-1], names(defaults))
+  val <- lapply(given, function(a) tryCatch(eval(cl[[a]], env), error = function(e) NA))
+  bad <- given[!vapply(seq_along(given), function(i) identical(val[[i]], defaults[[given[i]]]) ||
+                         (given[i] == "cov_reduce" && identical(val[[i]], mean)), logical(1))]
+  own <- intersect(names(cl)[-1], c("sm_term", "boundary", "unconditional", "deriv"))
+  if (length(bad) || length(own)) {
+    stop("covariatemeans() on a semireg() fit gives the curves of semipred()",
+         if (length(bad)) paste0(", which has no ", paste0("'", bad, "'", collapse = ", ")),
+         if (length(own)) paste0("; call semipred() itself for ", paste0("'", own, "'", collapse = ", ")), ".",
+         call. = FALSE)
+  }
+  cl[given] <- NULL
+  cl$model <- model
+  cl[[1]] <- semipred
+  eval(cl, env)
+}
+
 pm_cov_plot_defaults <- list(trellis = TRUE, plotord = NULL, mtitle = NULL, ci = TRUE, point = TRUE, jitterv = 0,
                              scales = "fixed")
 
@@ -553,6 +609,7 @@ pm_cov_back <- function(model, trans, bias_adjust = FALSE, sigma = NULL, exclude
                         rows = NULL) {
   if (inherits(model, pm_ord_classes)) pm_ord_check(model, trans = trans, bias_adjust = bias_adjust, sigma = sigma)
   link <- pm_link_trans(model)
+  pm_trans_check(model, trans)                            # a given 'trans' that contradicts the formula (R/back-transform.R)
   if (is.null(trans)) trans <- link
   if (is.null(trans)) trans <- pm_response_trans(model)$fun
   back <- !(is.null(trans) || identical(trans, I))
@@ -588,9 +645,15 @@ pm_cov_back <- function(model, trans, bias_adjust = FALSE, sigma = NULL, exclude
       d <- rows_only(dv)
     }
   }
+  # (points at -Inf/+Inf, complete separation: their exact limit, R/fit-health.R)
+  h0 <- h
+  h <- function(x, ...) pm_limit_fix(x, h0(x, ...), bf$h)
+  h <- pm_trans_attr(h, attr(trans, "domain"), attr(trans, "pole"))        # (for pm_back_ci(), R/back-transform.R)
   # sd: the SD averaged over (settings$bias_adjust): one, or one per row; NA when not adjusted
   sd <- if (!ba) NA_real_ else if (!is.null(v)) sqrt(v) else sqrt(bs$s2)
-  list(h = h, d = d, kind = kind, link_scale = link_scale, adjusted = ba, hv = hv, dv = dv, v = v, sd = sd)
+  # d2: h'' (pm_slopes(scale = "response")); only without the bias adjustment
+  list(h = h, d = d, d2 = if (!ba) bf$d2, kind = kind, link_scale = link_scale, adjusted = ba, hv = hv, dv = dv, v = v,
+       sd = sd)
 }
 
 ## The difference between two curves a and b at the values x, the one
@@ -608,13 +671,19 @@ pm_cov_back <- function(model, trans, bias_adjust = FALSE, sigma = NULL, exclude
 ## Each set of limits has a column that says whether it includes no
 ## difference; 'significant' is that of the model scale.
 ## Returns list(table, significant (the ranges of x), kind, back).
-pm_diff_table <- function(x, Ka, Kb, coef, V, df, crit, h = NULL, d1 = NULL, kind = "none", va = NULL, vb = NULL) {
+pm_diff_table <- function(x, Ka, Kb, coef, V, df, crit, h = NULL, d1 = NULL, kind = "none", va = NULL, vb = NULL,
+                          health = NULL) {
   Ka <- as.matrix(Ka)
   Kb <- as.matrix(Kb)
   V <- as.matrix(V)
   coef <- as.numeric(coef)
   L <- Ka - Kb
   out <- data.frame(xvar = x, diff = as.numeric(L %*% coef), ses = sqrt(rowSums((L %*% V) * L)))
+  # differences that use completely separated rows: the estimate is its limit, no SE or limits (R/fit-health.R)
+  sa <- pm_separated_apply(L, health, out$diff, out$ses)
+  out$diff <- sa$est
+  out$ses <- sa$se
+  bnd <- sa$sep
   out$Df <- df
   out$LL <- out$diff - crit*out$ses
   out$UL <- out$diff + crit*out$ses
@@ -627,20 +696,27 @@ pm_diff_table <- function(x, Ka, Kb, coef, V, df, crit, h = NULL, d1 = NULL, kin
       out[[paste0(kind, ".UL")]] <- exp(out$UL)
       out[[paste0(kind, ".includes1")]] <- out$includes0
     }
-    eta_a <- as.numeric(Ka %*% coef)
-    eta_b <- as.numeric(Kb %*% coef)
+    # (each curve at its limit where it uses completely separated rows, R/fit-health.R: the response difference is
+    # that of the two limits (0 - 0 = 0 for two levels with no events), NA where a curve's limit has no sign, and
+    # has no SE)
+    sa_a <- pm_separated_apply(Ka, health, as.numeric(Ka %*% coef), numeric(nrow(Ka)))
+    sa_b <- pm_separated_apply(Kb, health, as.numeric(Kb %*% coef), numeric(nrow(Kb)))
+    eta_a <- sa_a$est
+    eta_b <- sa_b$est
     # (va, vb: the variances of the random part of rows a and b when they
     # differ by row: random slopes with bias_adjust, pm_cov_back())
-    at <- function(f, x, v) if (is.null(v)) f(x) else f(x, v)
-    G <- at(d1, eta_a, va) * Ka - at(d1, eta_b, vb) * Kb
-    out$response.diff <- as.numeric(at(h, eta_a, va)) - as.numeric(at(h, eta_b, vb))
+    at <- function(f, x, v) as.numeric(if (is.null(v)) f(x) else f(x, v))
+    fin <- is.finite(eta_a) & is.finite(eta_b)
+    G <- ifelse(fin, at(d1, eta_a, va), 0) * Ka - ifelse(fin, at(d1, eta_b, vb), 0) * Kb
+    out$response.diff <- pm_limit_fix(eta_a, at(h, eta_a, va)) - pm_limit_fix(eta_b, at(h, eta_b, vb))
     out$response.ses <- sqrt(rowSums((G %*% V) * G))
+    out$response.ses[bnd | sa_a$sep | sa_b$sep] <- NA
     out$response.LL <- out$response.diff - crit*out$response.ses
     out$response.UL <- out$response.diff + crit*out$response.ses
     out$response.includes0 <- out$response.LL <= 0 & out$response.UL >= 0
   }
   out$significant <- !out$includes0
-  runs <- rle(out$significant)
+  runs <- rle(out$significant %in% TRUE)       # (a point without limits is not a region of difference)
   end <- cumsum(runs$lengths)
   start <- end - runs$lengths + 1L
   sig <- data.frame(from = out$xvar[start[runs$values]], to = out$xvar[end[runs$values]],
@@ -662,10 +738,15 @@ pm_diff_plot <- function(res, covariate, levs, modelterm, level, band, contr_sca
     diff = data.frame(y = out$diff, lo = out$LL, hi = out$UL),
     data.frame(y = out[[what]], lo = out[[paste0(what, ".LL")]], hi = out[[paste0(what, ".UL")]]))
   pd$x <- out$xvar
+  pd$y[!is.finite(pd$y) | (what %in% c("ratio", "odds.ratio") & pd$y %in% 0)] <- NA   # (limits: not drawn)
+  cl <- pm_clip_band(pd, ref = if (length(ratio) && what != "response") 1 else 0,
+                     log = length(ratio) > 0 && what != "response", y = "y", lo = "lo", hi = "hi")
+  pd <- cl$pd
   pair <- paste0(levs[1], if (what %in% c("ratio", "odds.ratio")) " / " else " - ", levs[2])
   ylab <- switch(what, response = paste0("Difference (", pair, "), response scale"),
                  diff = paste0("Difference (", pair, ")", if (res$back) ", model scale" else ""),
-                 ratio = paste0("Ratio (", pair, ")"), odds.ratio = paste0("Odds ratio (", pair, ")"))
+                 ratio = paste0("Ratio (", pair, "), log axis"),
+                 odds.ratio = paste0("Odds ratio (", pair, "), log axis"))
   if (is.null(mtitle) || mtitle %in% c("NULL", "")) {
     mtitle <- paste0(switch(what, ratio = "Ratio of '", odds.ratio = "Odds ratio of '", "Difference between '"),
                      modelterm, "' ", levs[1], if (what %in% c("ratio", "odds.ratio")) " to " else " and ", levs[2],
@@ -690,7 +771,7 @@ pm_diff_plot <- function(res, covariate, levs, modelterm, level, band, contr_sca
                          colour = NA) +
     ggplot2::geom_hline(yintercept = ref, linetype = pm_style_defaults$ref_linetype, colour = style$ref,
                         linewidth = pm_style_defaults$ref_linewidth) +
-    ggplot2::geom_line(colour = style$diff_line, linewidth = style$linewidth) +
+    ggplot2::geom_line(colour = style$diff_line, linewidth = style$linewidth, na.rm = TRUE) +
     ggplot2::labs(title = paste0(pm_wrap_title(mtitle, 11), "\n"), x = covariate, y = ylab,
                   subtitle = if (length(sub)) pm_wrap_title(paste(sub, collapse = "; "), 11, rel = 1)) +
     pm_theme()
@@ -698,5 +779,5 @@ pm_diff_plot <- function(res, covariate, levs, modelterm, level, band, contr_sca
   # marks under the curve where the band leaves out the reference (on the
   # model scale for response-scale plots)
   plt <- plt + pm_sig_bars(res$significant, pd$x, style)
-  plt
+  structure(plt, pm_clipped = cl$clipped)
 }

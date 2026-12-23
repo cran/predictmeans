@@ -85,7 +85,11 @@ test_that("io_clusters: the fit and the row count agree with SAS GLIMMIX (dev/sa
   g <- io_with_options(list(contrasts = c("contr.sum", "contr.poly")),
     lme4::glmer(cbind(r, 10 - r) ~ Trt * W + (1 | clus), family = binomial, data = io_clusters(), nAGQ = 3))
   expect_equal(lme4::VarCorr(g)$clus[1], 0.1450, tolerance = 0.02)
-  expect_equal(-2 * as.numeric(logLik(g)), 183.51, tolerance = 0.02)
+  # (lme4 1.1-37 leaves the saturated binomial constant out of logLik(): 56.36 + 127.15 = 183.51; 2.x includes it)
+  m2ll <- -2 * as.numeric(logLik(g))
+  d <- io_clusters()
+  sat <- -2 * sum(stats::dbinom(d$r, 10, d$r / 10, log = TRUE))
+  expect_equal(if (abs(m2ll - 183.51) <= abs(m2ll + sat - 183.51)) m2ll else m2ll + sat, 183.51, tolerance = 0.02)
   b <- lme4::fixef(g)[-1]
   F <- b^2 / diag(as.matrix(vcov(g)))[-1]
   expect_equal(unname(round(F, 2)), c(0.05, 1.27, 0.89))
@@ -200,7 +204,7 @@ test_that("inner-outer cases: classes, zero trials, weights that are not counts,
   dc$trt <- factor(as.integer(dc$clus) %% 2)
   dc$y <- rbinom(nrow(dc), 25, plogis(rnorm(12)[dc$clus] + rnorm(nrow(dc), 0, 0.8)))
   gc <- lme4::glmer(cbind(y, m - y) ~ trt + (1 | clus), family = binomial, data = dc)
-  pc <- predictmeans(gc, "trt", pairwise = TRUE)
+  pc <- predictmeans(gc, "trt", adj = "none")
   expect_equal(pc$pairs$df, 10)
   expect_false("overdispersion_trials" %in% advice(pc)$id)
   # Pearson test with p between 0.05 and 0.2 (0.08 here): a note on when to count rows
